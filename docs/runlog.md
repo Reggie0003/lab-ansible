@@ -4,6 +4,7 @@ One line per change, newest first. Result = what the PLAY RECAP showed.
 
 | Date | Change | Playbook | Hosts | Result | Notes |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-01 | Firewall role now removes unused services | security.yml | lab | cockpit + dhcpv6-client removed on all 5; rerun changed=0 | found by nmap from Kali; 2049 "closed" was a NAT false positive |
 | 2026-12-01 | Post-restart drift check | site.yml | lab + windows | changed=0 on all 6 hosts | full lab reboot, no drift |
 | 2026-11-26 | site.yml: whole lab in one run | site.yml | lab + windows | check changed=0 everywhere | Phase 2 complete |
 | 2026-11-26 | AD users moved into a role | ad_users.yml | dc-homelab | check changed=0, 2 active users | offboarded list stops re-enabling leavers |

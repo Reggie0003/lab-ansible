@@ -26,4 +26,15 @@
   loop: "{{ firewall_ports }}"
 
 
-# TODO (Step 4b OpenSCAP): remove cockpit and dhcpv6-client if not needed
+- name: Never allow ssh on the remove list (protects Ansible access)
+  ansible.builtin.assert:
+    that: "'ssh' not in firewall_services_absent"
+    fail_msg: "ssh must never be in firewall_services_absent"
+
+- name: Remove services that should not be open
+  ansible.posix.firewalld:
+    service: "{{ item }}"
+    permanent: true
+    immediate: true
+    state: disabled
+  loop: "{{ firewall_services_absent }}"

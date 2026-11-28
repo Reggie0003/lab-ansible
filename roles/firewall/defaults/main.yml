@@ -1,2 +1,5 @@
 firewall_services: [ssh]
 firewall_ports: []
+
+# Services that must NOT be open (RHEL defaults we don't use)
+firewall_services_absent: [cockpit, dhcpv6-client]
