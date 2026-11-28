@@ -4,6 +4,7 @@ One line per change, newest first. Result = what the PLAY RECAP showed.
 
 | Date | Change | Playbook | Hosts | Result | Notes |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-01 | Post-restart drift check | site.yml | lab + windows | changed=0 on all 6 hosts | full lab reboot, no drift |
 | 2026-11-26 | site.yml: whole lab in one run | site.yml | lab + windows | check changed=0 everywhere | Phase 2 complete |
 | 2026-11-26 | AD users moved into a role | ad_users.yml | dc-homelab | check changed=0, 2 active users | offboarded list stops re-enabling leavers |
 | 2026-11-26 | Windows Zabbix agent moved into a role | zabbix_windowsetup1.yml | dc-homelab | check changed=0 | installer only downloads if agent missing |
