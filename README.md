@@ -2,7 +2,7 @@
 
 A fully automated home lab of six RHEL 9 servers and a Windows Server 2022 domain controller, managed entirely with Ansible from code in Git. One playbook (`site.yml`) configures the whole lab, and a run after a full power cycle reports **`changed=0 failed=0` on every Linux host**, which shows the running systems match the code.
 
-**Skills shown:** Linux administration (RHEL 9), configuration management (Ansible roles, Vault, ansible-lint), networking (static IPs, bonding, firewalld, Tailscale), Windows/Active Directory automation over WinRM, monitoring and alerting (Zabbix 7.0), security hardening and testing (SELinux, OpenSCAP CIS Level 1, nmap).
+**Skills:** Linux administration (RHEL 9), configuration management (Ansible roles, Vault, ansible-lint), networking (static IPs, bonding, firewalld, Tailscale), Windows/Active Directory automation over WinRM, monitoring and alerting (Zabbix 7.0), security hardening and testing (SELinux, OpenSCAP CIS Level 1, nmap).
 
 ---
 
