@@ -1,0 +1,50 @@
+- name: Rolling patch of the Linux servers
+  hosts: lab
+  become: true
+  serial: 1
+  max_fail_percentage: 0
+  tasks:
+    - name: Make sure needs-restarting is installed
+      ansible.builtin.dnf:
+        name: dnf-utils
+        state: present
+
+    - name: Apply all updates
+      ansible.builtin.dnf:
+        name: "*"
+        state: latest
+        update_only: true
+
+    - name: Check whether a reboot is needed
+      ansible.builtin.command: needs-restarting -r
+      register: reboot_check
+      changed_when: false
+      failed_when: reboot_check.rc not in [0, 1]
+      when: not ansible_check_mode
+
+    - name: Reboot only if needed
+      ansible.builtin.reboot:
+        reboot_timeout: 600
+      when:
+        - not ansible_check_mode
+        - reboot_check.rc == 1
+
+    - name: Collect service states
+      ansible.builtin.service_facts:
+
+    - name: Health check - required services are running
+      ansible.builtin.assert:
+        that: ansible_facts.services[item ~ '.service'].state == 'running'
+        fail_msg: "{{ item }} is not running after patching"
+      loop: "{{ health_services | default(['sshd', 'firewalld']) }}"
+
+    - name: Health check - the server's own web check answers
+      ansible.builtin.uri:
+        url: "{{ health_url }}"
+        status_code: 200
+      register: web_check
+      until: web_check.status == 200
+      retries: 5
+      delay: 10
+      check_mode: false
+      when: health_url is defined
