@@ -1,0 +1,91 @@
+- name: Log server on nfsnode collects logs from the lab
+  hosts: nfsnode
+  become: true
+  tasks:
+    - name: Folder for the incoming logs
+      ansible.builtin.file:
+        path: /var/log/remote
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+
+    - name: Listen for logs on TCP 20514 (a port SELinux allows for syslog)
+      ansible.builtin.copy:
+        dest: /etc/rsyslog.d/10-server.conf
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          module(load="imtcp")
+          input(type="imtcp" port="20514")
+          template(name="PerHost" type="string" string="/var/log/remote/%HOSTNAME%/%PROGRAMNAME%.log")
+          if $fromhost-ip != "127.0.0.1" then {
+            action(type="omfile" dynaFile="PerHost")
+            stop
+          }
+      notify: Restart rsyslog
+
+    - name: Allow the port from the lab network only
+      ansible.posix.firewalld:
+        zone: public
+        rich_rule: 'rule family="ipv4" source address="192.168.1.0/24" port port="20514" protocol="tcp" accept'
+        permanent: true
+        immediate: true
+        state: enabled
+
+    - name: Rotate the incoming logs so they can't fill the disk
+      ansible.builtin.copy:
+        dest: /etc/logrotate.d/remote-logs
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          /var/log/remote/*/*.log {
+              daily
+              rotate 14
+              compress
+              delaycompress
+              missingok
+              notifempty
+              sharedscripts
+              postrotate
+                  /usr/bin/systemctl kill -s HUP rsyslog.service >/dev/null 2>&1 || true
+              endscript
+          }
+
+    - name: Apply the new rsyslog settings now
+      ansible.builtin.meta: flush_handlers
+
+    - name: Confirm rsyslog is listening
+      ansible.builtin.wait_for:
+        port: 20514
+        timeout: 15
+
+  handlers:
+    - name: Restart rsyslog
+      ansible.builtin.service:
+        name: rsyslog
+        state: restarted
+
+- name: Every other server forwards its logs to nfsnode
+  hosts: webnode:backupnode:reponode:zabbixnode
+  become: true
+  tasks:
+    - name: Forward all logs, queued on disk if nfsnode is down
+      ansible.builtin.copy:
+        dest: /etc/rsyslog.d/90-forward.conf
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          *.* action(type="omfwd" target="192.168.1.173" port="20514" protocol="tcp"
+                     queue.type="LinkedList" queue.filename="fwd"
+                     action.resumeRetryCount="-1" queue.saveOnShutdown="on")
+      notify: Restart rsyslog
+
+  handlers:
+    - name: Restart rsyslog
+      ansible.builtin.service:
+        name: rsyslog
+        state: restarted
