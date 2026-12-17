@@ -1,0 +1,62 @@
+- name: Prepare nfsnode as the backup target
+  hosts: nfsnode
+  become: true
+  tasks:
+    - name: Backup user with a normal home folder
+      ansible.builtin.user:
+        name: backup
+        home: /home/backup
+        shell: /bin/bash
+
+    - name: Folder that holds every server's backups
+      ansible.builtin.file:
+        path: /srv/backups
+        state: directory
+        owner: backup
+        group: backup
+        mode: "0700"
+
+- name: Give each server its own backup key
+  hosts: webnode:backupnode:reponode:zabbixnode
+  become: true
+  tasks:
+    - name: Create root's backup SSH key
+      ansible.builtin.user:
+        name: root
+        generate_ssh_key: true
+        ssh_key_type: ed25519
+        ssh_key_file: .ssh/id_ed25519_backup
+        ssh_key_comment: "backup@{{ inventory_hostname }}"
+      register: backup_key
+
+    - name: Let that key log in to nfsnode as backup only
+      ansible.posix.authorized_key:
+        user: backup
+        key: "{{ backup_key.ssh_public_key }}"
+        key_options: restrict
+      delegate_to: nfsnode
+      throttle: 1
+
+- name: Limit the backup user to SFTP only
+  hosts: nfsnode
+  become: true
+  tasks:
+    - name: Force SFTP for the backup user
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/50-backup-sftp.conf
+        content: |
+          Match User backup
+              ForceCommand internal-sftp
+              AllowTcpForwarding no
+              X11Forwarding no
+        owner: root
+        group: root
+        mode: "0600"
+        validate: /usr/sbin/sshd -t -f %s
+      notify: Reload sshd
+
+  handlers:
+    - name: Reload sshd
+      ansible.builtin.service:
+        name: sshd
+        state: reloaded
