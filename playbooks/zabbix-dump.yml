@@ -1,0 +1,26 @@
+- name: Zabbix database dump for backups
+  hosts: zabbixnode
+  become: true
+  tasks:
+    - name: Private folder for the dump
+      ansible.builtin.file:
+        path: /var/backups
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Dump script
+      ansible.builtin.copy:
+        dest: /usr/local/sbin/zabbix-dump.sh
+        owner: root
+        group: root
+        mode: "0700"
+        content: |
+          #!/bin/bash
+          # Dump the Zabbix database without stopping Zabbix.
+          set -euo pipefail
+          umask 077
+          mysqldump --single-transaction --quick --routines --triggers --events zabbix \
+            > /var/backups/zabbix.sql.tmp
+          mv /var/backups/zabbix.sql.tmp /var/backups/zabbix.sql
