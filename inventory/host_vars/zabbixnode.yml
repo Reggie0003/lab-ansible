@@ -1,1 +1,2 @@
 health_url: http://localhost/zabbix/
+restic_paths: [/etc, /var/backups/zabbix.sql]

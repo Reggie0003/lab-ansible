@@ -1,1 +1,2 @@
 health_url: http://localhost/
+restic_paths: [/etc, /var/www]

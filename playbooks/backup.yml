@@ -1,0 +1,139 @@
+- name: Nightly restic backups to nfsnode
+  hosts: webnode:backupnode:reponode:zabbixnode
+  become: true
+  vars:
+    restic_repo: "sftp:backup-target:/srv/backups/{{ inventory_hostname }}"
+    restic_env:
+      RESTIC_REPOSITORY: "{{ restic_repo }}"
+      RESTIC_PASSWORD_FILE: /etc/restic/password
+
+  tasks:
+    - name: Install the restic binary
+      ansible.builtin.copy:
+        src: files/restic
+        dest: /usr/local/bin/restic
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: SSH settings for the backup target
+      ansible.builtin.blockinfile:
+        path: /root/.ssh/config
+        create: true
+        owner: root
+        group: root
+        mode: "0600"
+        marker: "# {mark} ANSIBLE restic backup target"
+        block: |
+          Host backup-target
+            HostName 192.168.1.173
+            User backup
+            IdentityFile /root/.ssh/id_ed25519_backup
+            IdentitiesOnly yes
+
+    - name: Private restic config folder
+      ansible.builtin.file:
+        path: /etc/restic
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
+    - name: Repository password
+      ansible.builtin.copy:
+        dest: /etc/restic/password
+        content: "{{ vault_restic_password }}\n"
+        owner: root
+        group: root
+        mode: "0600"
+      no_log: true
+
+    - name: Settings for the backup service
+      ansible.builtin.copy:
+        dest: /etc/restic/env
+        content: |
+          RESTIC_REPOSITORY={{ restic_repo }}
+          RESTIC_PASSWORD_FILE=/etc/restic/password
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: What this server backs up
+      ansible.builtin.copy:
+        dest: /etc/restic/paths
+        content: "{{ restic_paths | default(['/etc']) | join('\n') }}\n"
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Backup script
+      ansible.builtin.copy:
+        dest: /usr/local/sbin/restic-backup.sh
+        owner: root
+        group: root
+        mode: "0700"
+        content: |
+          #!/bin/bash
+          # Nightly backup: dump the database if this server has one, back up, then clean up old snapshots.
+          set -euo pipefail
+          if [ -x /usr/local/sbin/zabbix-dump.sh ]; then
+            /usr/local/sbin/zabbix-dump.sh
+          fi
+          /usr/local/bin/restic backup --files-from /etc/restic/paths --tag nightly
+          /usr/local/bin/restic forget --keep-daily 7 --keep-weekly 4 --prune
+
+    - name: Backup service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/restic-backup.service
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Nightly restic backup
+          Wants=network-online.target
+          After=network-online.target
+
+          [Service]
+          Type=oneshot
+          EnvironmentFile=/etc/restic/env
+          ExecStart=/usr/local/sbin/restic-backup.sh
+
+    - name: Backup timer (around 2 AM)
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/restic-backup.timer
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Run the restic backup nightly
+
+          [Timer]
+          OnCalendar=*-*-* 02:00:00
+          RandomizedDelaySec=30m
+          Persistent=true
+
+          [Install]
+          WantedBy=timers.target
+
+    - name: Check whether this server's repository exists
+      ansible.builtin.command: /usr/local/bin/restic cat config
+      environment: "{{ restic_env }}"
+      register: repo_check
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Create the repository the first time
+      ansible.builtin.command: /usr/local/bin/restic init
+      environment: "{{ restic_env }}"
+      when: repo_check.rc != 0
+      changed_when: true
+
+    - name: Turn on the nightly timer
+      ansible.builtin.systemd:
+        name: restic-backup.timer
+        enabled: true
+        state: started
+        daemon_reload: true
