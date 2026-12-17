@@ -1,0 +1,27 @@
+- name: Build a Kickstart file for each new server
+  hosts: localhost
+  gather_facts: false
+  vars:
+    ks_gateway: 192.168.1.1
+    ks_dns: [192.168.1.167, 192.168.1.1]
+    ks_admin_user: admin
+    ks_ssh_key: "{{ lookup('ansible.builtin.file', '~/.ssh/id_ed25519.pub') }}"
+    ks_out: "{{ lookup('ansible.builtin.env', 'HOME') }}/ks/generated"
+    ks_servers:
+      - { name: kstest, ip: 192.168.1.180 }
+
+  tasks:
+    - name: Private folder for the generated files
+      ansible.builtin.file:
+        path: "{{ ks_out }}"
+        state: directory
+        mode: "0700"
+
+    - name: Write one Kickstart file per server
+      ansible.builtin.template:
+        src: kickstart.cfg.j2
+        dest: "{{ ks_out }}/{{ item.name }}.cfg"
+        mode: "0600"
+      loop: "{{ ks_servers }}"
+      loop_control:
+        label: "{{ item.name }}"

@@ -1,0 +1,25 @@
+#version=RHEL9
+text
+cdrom
+lang en_US.UTF-8
+keyboard us
+timezone America/New_York --utc
+network --bootproto=static --ip={{ item.ip }} --netmask=255.255.255.0 --gateway={{ ks_gateway }} --nameserver={{ ks_dns | join(',') }} --hostname={{ item.name }} --activate
+rootpw --lock
+user --name={{ ks_admin_user }} --groups=wheel --iscrypted --password={{ vault_admin_pw_hash }}
+sshkey --username={{ ks_admin_user }} "{{ ks_ssh_key }}"
+selinux --enforcing
+firewall --enabled --service=ssh
+zerombr
+clearpart --all --initlabel
+autopart --type=lvm
+reboot
+
+%packages
+@^minimal-environment
+%end
+
+%post
+echo "{{ ks_admin_user }} ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/ansible
+chmod 0440 /etc/sudoers.d/ansible
+%end
