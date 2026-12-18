@@ -1,3 +1,4 @@
+---
 - name: Build a Kickstart file for each new server
   hosts: localhost
   gather_facts: false
@@ -7,8 +8,15 @@
     ks_admin_user: admin
     ks_ssh_key: "{{ lookup('ansible.builtin.file', '~/.ssh/id_ed25519.pub') }}"
     ks_out: "{{ lookup('ansible.builtin.env', 'HOME') }}/ks/generated"
+    # Stateless servers reuse their real IP (old VM is shut down first).
+    # Stateful servers start on a temporary IP and name, then move at cutover.
     ks_servers:
       - { name: kstest, ip: 192.168.1.180 }
+      - { name: webnode, ip: 192.168.1.169 }
+      - { name: backupnode-new, ip: 192.168.1.181 }
+      - { name: zabbixnode-new, ip: 192.168.1.182 }
+      - { name: nfsnode-new, ip: 192.168.1.183 }
+      - { name: reponode, ip: 192.168.1.170 }
 
   tasks:
     - name: Private folder for the generated files
