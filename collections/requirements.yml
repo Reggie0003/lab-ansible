@@ -1,0 +1,13 @@
+---
+# Pinned to the newest versions that support ansible-core 2.15.
+# Installed before pinning (Dec 2026): ansible.posix 2.2.2,
+# ansible.windows 3.9.2, community.windows 3.3.0.
+collections:
+  - name: ansible.posix
+    version: ">=1.5.4,<2.0.0"
+  - name: ansible.windows
+    version: ">=2.5.0,<3.0.0"
+  - name: community.windows
+    version: ">=2.2.0,<3.0.0"
+  - name: community.general
+    version: ">=9.0.0,<11.0.0"
