@@ -1,0 +1,48 @@
+---
+- name: Proxmox base setup (free updates, fully patched)
+  hosts: proxmox
+  tasks:
+    - name: Find the paid enterprise repo files
+      ansible.builtin.stat:
+        path: "/etc/apt/sources.list.d/{{ item }}"
+      loop:
+        - pve-enterprise.sources
+        - ceph.sources
+      register: paid_repos
+
+    - name: Turn off the paid repos (they need a subscription)
+      ansible.builtin.lineinfile:
+        path: "{{ item.stat.path }}"
+        regexp: '^Enabled:'
+        line: 'Enabled: no'
+      loop: "{{ paid_repos.results | selectattr('stat.exists') | list }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Use the free no-subscription repo
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/proxmox.sources
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          Types: deb
+          URIs: http://download.proxmox.com/debian/pve
+          Suites: trixie
+          Components: pve-no-subscription
+          Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
+
+    - name: Install all updates
+      ansible.builtin.apt:
+        update_cache: true
+        upgrade: dist
+
+    - name: Check whether a reboot is needed
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+      register: reboot_flag
+
+    - name: Reboot if needed
+      ansible.builtin.reboot:
+        reboot_timeout: 600
+      when: reboot_flag.stat.exists
