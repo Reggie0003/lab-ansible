@@ -97,6 +97,8 @@
           [Service]
           Type=oneshot
           EnvironmentFile=/etc/restic/env
+          Environment=RESTIC_CACHE_DIR=/var/cache/restic
+          CacheDirectory=restic
           ExecStart=/usr/local/sbin/restic-backup.sh
 
     - name: Backup timer (around 2 AM)
@@ -137,3 +139,4 @@
         enabled: true
         state: started
         daemon_reload: true
+      ignore_errors: "{{ ansible_check_mode }}"
