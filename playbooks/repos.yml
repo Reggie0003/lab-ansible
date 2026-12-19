@@ -1,0 +1,17 @@
+---
+- name: Point every server at the local package mirror on reponode
+  hosts: lab:!reponode
+  become: true
+  tasks:
+    - name: Local mirror repos (BaseOS and AppStream), signatures checked
+      ansible.builtin.yum_repository:
+        file: online
+        name: "{{ item }}"
+        description: "{{ item }} Repo"
+        baseurl: "http://192.168.1.170/{{ item }}/"
+        enabled: true
+        gpgcheck: true
+        gpgkey: file:///etc/pki/rpm-gpg/RPM-GPG-KEY-redhat-release
+      loop:
+        - BaseOS
+        - AppStream

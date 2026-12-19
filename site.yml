@@ -1,5 +1,8 @@
 # site.yml: build or re-check the whole lab, in dependency order.
 # Each playbook below still works on its own.
+- name: Package sources (local mirror on reponode)
+  ansible.builtin.import_playbook: playbooks/repos.yml
+
 - name: Baseline (admin user, sudo, SSH key, time)
   ansible.builtin.import_playbook: playbooks/baseline.yml
 
@@ -20,3 +23,12 @@
 
 - name: Domain controller health check (read-only)
   ansible.builtin.import_playbook: playbooks/dc_health.yml
+
+- name: Backup target and per-server keys
+  ansible.builtin.import_playbook: playbooks/backup-target.yml
+
+- name: Nightly restic backups
+  ansible.builtin.import_playbook: playbooks/backup.yml
+
+- name: Central logging
+  ansible.builtin.import_playbook: playbooks/logging.yml
