@@ -89,3 +89,12 @@
       RestartSec=10
     mode: '0644'
   notify: Reload systemd
+
+- name: Web front end settings (replaces the setup wizard)
+  ansible.builtin.template:
+    src: zabbix.conf.php.j2
+    dest: /etc/zabbix/web/zabbix.conf.php
+    owner: root
+    group: apache
+    mode: "0640"
+  no_log: true
