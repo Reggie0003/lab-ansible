@@ -1,0 +1,70 @@
+---
+- name: Local package mirror on reponode
+  hosts: repo
+  become: true
+  vars:
+    mirror_root: /var/www/html
+  tasks:
+    - name: Web server
+      ansible.builtin.dnf:
+        name: httpd
+        state: present
+
+    - name: Is the mirror already in place?
+      ansible.builtin.stat:
+        path: "{{ mirror_root }}/BaseOS/repodata/repomd.xml"
+      register: mirror_present
+
+    - name: Mount the RHEL DVD (only when the mirror is missing)
+      ansible.posix.mount:
+        path: /mnt/rhel-dvd
+        src: /dev/sr0
+        fstype: iso9660
+        opts: ro
+        state: ephemeral
+      when: not mirror_present.stat.exists
+
+    - name: Copy the DVD into the web root
+      ansible.builtin.command: cp -r --preserve=mode,timestamps /mnt/rhel-dvd/. {{ mirror_root }}/
+      args:
+        creates: "{{ mirror_root }}/BaseOS/repodata/repomd.xml"
+
+    - name: Unmount the DVD
+      ansible.posix.mount:
+        path: /mnt/rhel-dvd
+        state: unmounted
+      when: not mirror_present.stat.exists
+
+    - name: Folder for Kickstart files
+      ansible.builtin.file:
+        path: "{{ mirror_root }}/ks"
+        state: directory
+        mode: "0755"
+
+    - name: Correct SELinux labels so Apache can serve the files
+      ansible.builtin.command: restorecon -Rv {{ mirror_root }}
+      register: relabel
+      changed_when: relabel.stdout | length > 0
+
+    - name: Let reponode install from its own copy
+      ansible.builtin.yum_repository:
+        name: "local-{{ item }}"
+        description: "Local {{ item }} from the mirror"
+        file: local
+        baseurl: "file://{{ mirror_root }}/{{ item }}/"
+        gpgcheck: true
+        gpgkey: file:///etc/pki/rpm-gpg/RPM-GPG-KEY-redhat-release
+      loop: [BaseOS, AppStream]
+
+    - name: Allow web traffic through the firewall
+      ansible.posix.firewalld:
+        service: http
+        permanent: true
+        immediate: true
+        state: enabled
+
+    - name: Apache running and starting at boot
+      ansible.builtin.service:
+        name: httpd
+        state: started
+        enabled: true

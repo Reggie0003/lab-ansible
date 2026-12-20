@@ -2,6 +2,8 @@
 # Each playbook below still works on its own.
 - name: Package sources (local mirror on reponode)
   ansible.builtin.import_playbook: playbooks/repos.yml
+- name: Local package mirror (reponode)
+  ansible.builtin.import_playbook: playbooks/repo-server.yml
 
 - name: Baseline (admin user, sudo, SSH key, time)
   ansible.builtin.import_playbook: playbooks/baseline.yml
