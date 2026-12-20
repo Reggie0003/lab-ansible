@@ -1,3 +1,4 @@
+---
 - name: Prepare nfsnode as the backup target
   hosts: nfsnode
   become: true
@@ -28,6 +29,19 @@
         ssh_key_file: .ssh/id_ed25519_backup
         ssh_key_comment: "backup@{{ inventory_hostname }}"
       register: backup_key
+
+    - name: Read nfsnode's SSH host key
+      ansible.builtin.slurp:
+        src: /etc/ssh/ssh_host_ed25519_key.pub
+      delegate_to: nfsnode
+      register: nfs_hostkey
+
+    - name: Trust nfsnode's host key for backups
+      ansible.builtin.known_hosts:
+        path: /root/.ssh/known_hosts
+        name: 192.168.1.173
+        key: "192.168.1.173 {{ (nfs_hostkey.content | b64decode).split()[0:2] | join(' ') }}"
+        state: present
 
     - name: Let that key log in to nfsnode as backup only
       ansible.posix.authorized_key:
