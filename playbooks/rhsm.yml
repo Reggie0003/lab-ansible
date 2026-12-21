@@ -1,0 +1,11 @@
+---
+- name: Register reponode with Red Hat (no-cost developer subscription)
+  hosts: repo
+  become: true
+  tasks:
+    - name: Register with the activation key
+      community.general.redhat_subscription:
+        state: present
+        org_id: "{{ vault_rh_org_id }}"
+        activationkey: "{{ vault_rh_activation_key }}"
+      no_log: true

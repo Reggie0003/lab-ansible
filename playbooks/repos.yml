@@ -15,3 +15,16 @@
       loop:
         - BaseOS
         - AppStream
+
+    - name: Red Hat update repos synced to reponode, signatures checked
+      ansible.builtin.yum_repository:
+        file: online
+        name: "{{ item.name }}"
+        description: "{{ item.name }} (Red Hat updates via reponode)"
+        baseurl: "http://192.168.1.170/updates/{{ item.dir }}/"
+        enabled: true
+        gpgcheck: true
+        gpgkey: file:///etc/pki/rpm-gpg/RPM-GPG-KEY-redhat-release
+      loop:
+        - { name: updates-BaseOS, dir: baseos }
+        - { name: updates-AppStream, dir: appstream }
