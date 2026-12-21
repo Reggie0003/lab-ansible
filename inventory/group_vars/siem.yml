@@ -1,0 +1,7 @@
+# wazuhnode: Wazuh SIEM (indexer + manager + dashboard)
+firewall_services: [ssh, https]          # https = Wazuh dashboard (443)
+firewall_ports:
+  - 10050/tcp   # Zabbix agent on every node
+  - 1514/tcp    # Wazuh agents send events
+  - 1515/tcp    # Wazuh agents enroll
+  - 55000/tcp   # Wazuh API
