@@ -17,6 +17,7 @@
       - { name: zabbixnode-new, ip: 192.168.1.182 }
       - { name: nfsnode-new, ip: 192.168.1.183 }
       - { name: reponode, ip: 192.168.1.170 }
+      - { name: wazuhnode, ip: 192.168.1.174 }
 
   tasks:
     - name: Private folder for the generated files
