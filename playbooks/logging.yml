@@ -69,7 +69,7 @@
         state: restarted
 
 - name: Every other server forwards its logs to nfsnode
-  hosts: webnode:backupnode:reponode:zabbixnode
+  hosts: lab:!nfsnode
   become: true
   tasks:
     - name: Forward all logs, queued on disk if nfsnode is down

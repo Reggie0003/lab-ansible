@@ -1,5 +1,5 @@
 - name: Nightly restic backups to nfsnode
-  hosts: webnode:backupnode:reponode:zabbixnode
+  hosts: lab:!nfsnode
   become: true
   vars:
     restic_repo: "sftp:backup-target:/srv/backups/{{ inventory_hostname }}"
