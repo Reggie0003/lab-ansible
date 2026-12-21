@@ -1,7 +1,8 @@
-# wazuhnode: Wazuh SIEM (indexer + manager + dashboard)
+# wazuhnode: Wazuh 5.0 SIEM (indexer + manager + dashboard)
+# Ports checked with: ss -tlnp  (indexer 9200/9300 is localhost-only)
 firewall_services: [ssh, https]          # https = Wazuh dashboard (443)
 firewall_ports:
   - 10050/tcp   # Zabbix agent on every node
   - 1514/tcp    # Wazuh agents send events
-  - 1515/tcp    # Wazuh agents enroll
-  - 55000/tcp   # Wazuh API
+  - 1515/tcp    # Wazuh agent enrollment
+  - 1517/tcp    # Wazuh 5.0: agents fetch the manager's CA (pinned by the token)

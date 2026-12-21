@@ -1,0 +1,38 @@
+---
+- name: Trust Wazuh's package signing key
+  ansible.builtin.rpm_key:
+    key: https://packages.wazuh.com/key/GPG-KEY-WAZUH
+    state: present
+
+- name: Is the agent already installed?
+  ansible.builtin.stat:
+    path: /var/ossec/bin/wazuh-agentd
+  register: wazuh_agent_bin
+
+- name: Download the agent package
+  ansible.builtin.get_url:
+    url: "{{ wazuh_agent_url }}"
+    dest: "/var/tmp/{{ wazuh_agent_rpm }}"
+    mode: "0644"
+  when: not wazuh_agent_bin.stat.exists
+
+- name: Refuse the package unless its signature checks out
+  ansible.builtin.command: rpm -K --define "_pkgverify_level all" /var/tmp/{{ wazuh_agent_rpm }}  # noqa: command-instead-of-module
+  changed_when: false
+  when: not wazuh_agent_bin.stat.exists and not ansible_check_mode
+
+- name: Install the agent and enroll it with the token
+  ansible.builtin.command: rpm -ihv --define "_pkgverify_level all" /var/tmp/{{ wazuh_agent_rpm }}  # noqa: command-instead-of-module
+  args:
+    creates: /var/ossec/bin/wazuh-agentd
+  environment:
+    WAZUH_ENROLLMENT_TOKEN: "{{ wazuh_agent_enrollment_token }}"
+  no_log: true
+
+- name: Agent running and starting at boot
+  ansible.builtin.systemd_service:
+    name: wazuh-agent
+    state: started
+    enabled: true
+    daemon_reload: true
+  ignore_errors: "{{ ansible_check_mode }}"

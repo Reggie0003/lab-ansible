@@ -1,0 +1,6 @@
+---
+- name: Wazuh agent on every Linux lab server
+  hosts: lab:!wazuhnode
+  become: true
+  roles:
+    - wazuh_agent

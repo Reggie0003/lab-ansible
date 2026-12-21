@@ -1,0 +1,5 @@
+---
+wazuh_agent_version: "5.0.0"
+wazuh_agent_rpm: "wazuh-agent-{{ wazuh_agent_version }}.x86_64.rpm"
+wazuh_agent_url: "https://packages.wazuh.com/production/5.x/yum/{{ wazuh_agent_rpm }}"
+wazuh_agent_enrollment_token: "{{ vault_wazuh_enrollment_token }}"
