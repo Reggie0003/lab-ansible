@@ -1,0 +1,62 @@
+---
+- name: Nightly sync of Red Hat updates into reponode's mirror
+  hosts: repo
+  become: true
+  tasks:
+    - name: Tools to sync and index repositories
+      ansible.builtin.dnf:
+        name: [createrepo_c, dnf-plugins-core]
+        state: present
+
+    - name: Sync script (newest packages only; old versions removed)
+      ansible.builtin.copy:
+        dest: /usr/local/sbin/mirror-sync.sh
+        mode: "0750"
+        content: |
+          #!/bin/bash
+          set -euo pipefail
+          for pair in rhel-9-for-x86_64-baseos-rpms:baseos rhel-9-for-x86_64-appstream-rpms:appstream; do
+            repo=${pair%%:*}
+            dir=/var/www/html/updates/${pair##*:}
+            dnf reposync --repoid="$repo" --newest-only --delete --norepopath -p "$dir"
+            createrepo_c --update "$dir"
+          done
+          restorecon -R /var/www/html/updates
+
+    - name: Sync service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/mirror-sync.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Sync Red Hat updates into the local mirror
+          Wants=network-online.target
+          After=network-online.target
+
+          [Service]
+          Type=oneshot
+          ExecStart=/usr/local/sbin/mirror-sync.sh
+
+    - name: Sync timer (1 AM, before the 2 AM backups)
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/mirror-sync.timer
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Nightly Red Hat mirror sync
+
+          [Timer]
+          OnCalendar=*-*-* 01:00:00
+          RandomizedDelaySec=15m
+          Persistent=true
+
+          [Install]
+          WantedBy=timers.target
+
+    - name: Turn the timer on
+      ansible.builtin.systemd_service:
+        name: mirror-sync.timer
+        enabled: true
+        state: started
+        daemon_reload: true
+      ignore_errors: "{{ ansible_check_mode }}"
