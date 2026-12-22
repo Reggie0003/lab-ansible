@@ -14,6 +14,7 @@
     - name: Set the host timezone (backup schedules use it)
       community.general.timezone:
         name: "{{ pve_timezone }}"
+      notify: Restart the Proxmox scheduler   # it caches the timezone it started with
 
     - name: Thin volume for backups in the VM pool
       community.general.lvol:
@@ -64,3 +65,9 @@
         --all 1 --exclude {{ pve_backup_exclude }} --enabled 1
       when: pve_job.rc != 0
       changed_when: true
+
+  handlers:
+    - name: Restart the Proxmox scheduler
+      ansible.builtin.systemd_service:
+        name: pvescheduler
+        state: restarted
