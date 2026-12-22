@@ -1,0 +1,136 @@
+---
+- name: SSH folder for root (holds the GitHub deploy key)
+  ansible.builtin.file:
+    path: /root/.ssh
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: GitHub deploy key (read-only, this repo only; decrypted from the vault on the way)
+  ansible.builtin.copy:
+    src: "{{ picshift_deploy_key_src }}"
+    dest: "{{ picshift_deploy_key }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  diff: false
+
+- name: Trust GitHub's published host key (so a fake GitHub is refused)
+  ansible.builtin.known_hosts:
+    path: /root/.ssh/known_hosts
+    name: github.com
+    key: "{{ picshift_github_host_key }}"
+    state: present
+
+- name: PicShift code from GitHub (private repo, over SSH with the deploy key)
+  ansible.builtin.git:
+    repo: "{{ picshift_repo }}"
+    dest: "{{ picshift_dir }}"
+    version: "{{ picshift_version }}"
+    key_file: "{{ picshift_deploy_key }}"
+    accept_hostkey: false
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Settings files from the vault (root-only, never shown in output)
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ picshift_dir }}/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0600"
+  loop:
+    - { src: compose.env.j2, dest: .env }
+    - { src: api.env.j2, dest: apps/api/.env }
+  loop_control:
+    label: "{{ item.dest }}"
+  no_log: true
+  diff: false
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Storage folder owned by the MinIO user (Chainguard's image runs as uid 65532)
+  ansible.builtin.file:
+    path: "{{ picshift_dir }}/infra/data/minio"
+    state: directory
+    owner: "65532"
+    group: "65532"
+    mode: "0700"
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Start the database, cache and object storage
+  ansible.builtin.command:
+    cmd: "{{ picshift_compose }} up -d postgres redis minio"
+    chdir: "{{ picshift_dir }}"
+  register: picshift_backing
+  when: not ansible_check_mode
+  changed_when: "'Started' in picshift_backing.stderr or 'Created' in picshift_backing.stderr"
+
+- name: Create the storage buckets (AWS CLI against MinIO; only creates missing ones)
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - picshift_default
+      - -e
+      - AWS_ACCESS_KEY_ID
+      - -e
+      - AWS_SECRET_ACCESS_KEY
+      - -e
+      - AWS_DEFAULT_REGION=us-east-1
+      - --entrypoint
+      - sh
+      - "{{ picshift_awscli_image }}"
+      - -c
+      - >-
+        for b in {{ picshift_bucket_documents }} {{ picshift_bucket_backups }}; do
+        if aws --endpoint-url http://minio:9000 s3api head-bucket --bucket "$b" 2>/dev/null;
+        then echo "exists $b";
+        else aws --endpoint-url http://minio:9000 s3 mb "s3://$b" && echo "created $b" || exit 1;
+        fi; done
+  environment:
+    AWS_ACCESS_KEY_ID: "{{ picshift_s3_access_key }}"
+    AWS_SECRET_ACCESS_KEY: "{{ picshift_s3_secret_key }}"
+  register: picshift_buckets
+  when: not ansible_check_mode
+  changed_when: "'created ' in picshift_buckets.stdout"
+  retries: 6
+  delay: 5
+  until: picshift_buckets.rc == 0
+  no_log: true
+
+- name: Apply database migrations (rebuilds the migrate image when the code changed)
+  ansible.builtin.command:
+    cmd: "{{ picshift_compose }} run --rm --build migrate"
+    chdir: "{{ picshift_dir }}"
+  register: picshift_migrate
+  when: not ansible_check_mode
+  changed_when: "'No pending migrations' not in picshift_migrate.stdout"
+
+- name: Build and start the API, web front end and proxy
+  ansible.builtin.command:
+    cmd: "{{ picshift_compose }} up -d --build"
+    chdir: "{{ picshift_dir }}"
+  register: picshift_up
+  when: not ansible_check_mode
+  changed_when: >-
+    'Started' in picshift_up.stderr or 'Created' in picshift_up.stderr
+    or 'Recreated' in picshift_up.stderr
+
+- name: Check the API answers through the proxy
+  ansible.builtin.uri:
+    url: http://127.0.0.1:8088/api/healthz
+    status_code: 200
+  register: picshift_health
+  retries: 10
+  delay: 6
+  until: picshift_health.status == 200
+  when: not ansible_check_mode
+
+- name: Check the front end answers through the proxy
+  ansible.builtin.uri:
+    url: http://127.0.0.1:8088/
+    status_code: 200
+  when: not ansible_check_mode

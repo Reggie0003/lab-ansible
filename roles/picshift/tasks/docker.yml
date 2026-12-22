@@ -1,0 +1,62 @@
+---
+- name: Read the installed package list
+  ansible.builtin.package_facts:
+
+- name: Stop if Podman is installed (its runc package conflicts with Docker's)
+  ansible.builtin.assert:
+    that: "'podman' not in ansible_facts.packages"
+    fail_msg: Podman is installed on {{ inventory_hostname }}. Remove it (or tell Claude) before installing Docker.
+    quiet: true
+
+- name: Docker CE signing key
+  ansible.builtin.rpm_key:
+    key: https://download.docker.com/linux/rhel/gpg
+    state: present
+
+- name: Docker CE repository
+  ansible.builtin.yum_repository:
+    name: docker-ce-stable
+    description: Docker CE Stable - $basearch
+    baseurl: https://download.docker.com/linux/rhel/$releasever/$basearch/stable
+    gpgcheck: true
+    gpgkey: https://download.docker.com/linux/rhel/gpg
+    enabled: true
+
+- name: Docker, the Compose plugin and git
+  ansible.builtin.dnf:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+      - git
+    state: present
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Docker settings folder
+  ansible.builtin.file:
+    path: /etc/docker
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Docker daemon settings
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    content: "{{ picshift_docker_daemon | to_nice_json }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart docker
+
+- name: Docker running and enabled
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Apply a Docker restart now if the settings changed
+  ansible.builtin.meta: flush_handlers

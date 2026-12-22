@@ -1,0 +1,6 @@
+---
+- name: Install Docker
+  ansible.builtin.import_tasks: docker.yml
+
+- name: Deploy the app
+  ansible.builtin.import_tasks: app.yml

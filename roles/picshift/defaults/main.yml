@@ -1,0 +1,36 @@
+---
+# Where the code comes from and where it lives on appnode
+picshift_repo: git@github.com:Reggie0003/picshift.git   # private: read over SSH with a deploy key
+picshift_deploy_key_src: deploy_key.vault                 # roles/picshift/files, encrypted with ansible-vault
+picshift_deploy_key: /root/.ssh/picshift_deploy
+# GitHub's published Ed25519 host key (docs.github.com, "GitHub's SSH key fingerprints")
+picshift_github_host_key: github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
+picshift_version: main            # a branch, tag or commit; pin a commit for repeatable builds
+picshift_dir: /opt/picshift
+
+# Both compose files: the base and the home-lab overlay (proxy on 127.0.0.1:8088 only)
+picshift_compose: docker compose -f docker-compose.yml -f docker-compose.lab.yml
+
+# How you reach it: ssh -L 8088:127.0.0.1:8088 admin@appnode, then http://localhost:8088
+picshift_url: http://localhost:8088
+
+# Object storage buckets created in MinIO, with Amazon's AWS CLI image
+picshift_awscli_image: amazon/aws-cli:latest
+picshift_bucket_documents: picshift-documents
+picshift_bucket_backups: picshift-backups
+
+# Secrets come only from the vault (inventory/group_vars/all/vault.yml)
+picshift_postgres_password: "{{ vault_picshift_postgres_password }}"
+picshift_jwt_access_secret: "{{ vault_picshift_jwt_access_secret }}"
+picshift_jwt_refresh_secret: "{{ vault_picshift_jwt_refresh_secret }}"
+picshift_encryption_key: "{{ vault_picshift_encryption_key }}"
+picshift_s3_access_key: "{{ vault_picshift_s3_access_key }}"
+picshift_s3_secret_key: "{{ vault_picshift_s3_secret_key }}"
+
+# Docker daemon: SELinux labels on (so the :Z mounts are enforced), logs capped
+picshift_docker_daemon:
+  selinux-enabled: true
+  log-driver: json-file
+  log-opts:
+    max-size: 10m
+    max-file: "3"

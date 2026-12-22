@@ -1,0 +1,7 @@
+---
+- name: PicShift on appnode (Docker, private on 127.0.0.1:8088)
+  hosts: app
+  become: true
+  roles:
+    - role: picshift
+      tags: [picshift]
