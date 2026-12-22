@@ -34,3 +34,7 @@ picshift_docker_daemon:
   log-opts:
     max-size: 10m
     max-file: "3"
+
+# Accounts allowed to run docker without sudo (e.g. VS Code over SSH). Membership is root-equivalent.
+picshift_docker_users:
+  - admin

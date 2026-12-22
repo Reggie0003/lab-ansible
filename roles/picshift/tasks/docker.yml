@@ -60,3 +60,11 @@
 
 - name: Apply a Docker restart now if the settings changed
   ansible.builtin.meta: flush_handlers
+
+- name: Let these users run Docker without sudo (docker group membership is root-equivalent)
+  ansible.builtin.user:
+    name: "{{ item }}"
+    groups: docker
+    append: true
+  loop: "{{ picshift_docker_users }}"
+  ignore_errors: "{{ ansible_check_mode }}"
