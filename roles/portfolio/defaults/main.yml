@@ -1,0 +1,22 @@
+---
+# Public portfolio page served by Apache on the web group.
+# Personal contact details come from the vault so they never appear in this
+# public repository; the page itself shows them.
+portfolio_name: "Reggie"                        # set your full name in group_vars/web.yml
+portfolio_headline: "Linux Systems Administrator · RHCSA"
+portfolio_location: "Queens, NY"
+portfolio_summary: >-
+  I build and run infrastructure the way production teams do: everything as
+  code, every change previewed before it is applied, and every problem
+  written up after it is fixed.
+portfolio_email: "{{ vault_portfolio_email | default('') }}"
+portfolio_phone: "{{ vault_portfolio_phone | default('') }}"
+portfolio_github: "https://github.com/Reggie0003"
+portfolio_linkedin: ""                          # e.g. https://www.linkedin.com/in/<you>
+portfolio_rhcsa_verify_url: ""                  # Red Hat credential verification link, if you have one
+
+# PDFs live on controlnode OUTSIDE the repo (they contain personal details).
+# Put photo.jpg, resume.pdf, rhcsa.pdf and any extra documents in this folder.
+portfolio_docs_src: "{{ lookup('env', 'HOME') }}/portfolio-docs"
+portfolio_extra_docs: []                        # e.g. [{file: findings-report.pdf, title: "Wazuh + Kali findings report"}]
+portfolio_web_root: /var/www/html

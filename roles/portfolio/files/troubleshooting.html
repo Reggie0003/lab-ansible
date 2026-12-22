@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home lab troubleshooting log</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="doc">
+<div class="page">
+<div class="term">
+  <div class="term-bar"><i></i><i></i><i></i><span>webnode: ~</span></div>
+  <p class="prompt"><span class="ps1">[admin@webnode ~]$</span> man 7 troubleshooting<span class="cursor"></span></p>
+</div>
+<div class="manline"><span>TROUBLESHOOTING(7)</span><span>Home Lab Notes</span><span>TROUBLESHOOTING(7)</span></div>
+<section>
+  <h2>NAME</h2>
+  <div class="body"><p><b>troubleshooting</b> &mdash; every real problem I hit while building and running my RHEL 9 home lab, what was actually going on, and the fix. Secrets and personal details are removed. <a href="./">Back to the main page</a>.</p></div>
+</section>
+<div class="prose">
+<h2>Chapter 1: Phase 1, the core lab build</h2>
+<p>The full stories, with screenshots, are in the build record.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Problem</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ansible</td>
+<td>A variable named <code>groups</code> broke the AD playbook</td>
+<td><code>groups</code> is reserved in Ansible; renamed it <code>ad_groups</code></td>
+</tr>
+<tr>
+<td>Active Directory</td>
+<td>A weak test password failed AD’s complexity rules and left a half-created account</td>
+<td>Removed the partial account, used a compliant password</td>
+</tr>
+<tr>
+<td>Active Directory</td>
+<td>The onboarding playbook would have re-enabled an offboarded user on its next run</td>
+<td>The <code>ad_users</code> role now skips offboarded users with <code>rejectattr</code></td>
+</tr>
+<tr>
+<td>Ansible</td>
+<td>The Apache restart handler could never fire (<code>changed_when: false</code>)</td>
+<td>Two handlers listen for one event: test the config, then restart</td>
+</tr>
+<tr>
+<td>Ansible</td>
+<td>The Windows Zabbix agent re-downloaded its installer every run</td>
+<td>Download only when the service is missing</td>
+</tr>
+<tr>
+<td>Code quality</td>
+<td>Two copies of the Zabbix playbook, one broken</td>
+<td>Compared with <code>diff</code>, kept the working one; lint passes with 0 failures</td>
+</tr>
+<tr>
+<td>Kali</td>
+<td>Locked out of the Kali VM</td>
+<td>Reset the password from GRUB (<code>init=/bin/bash</code>); lesson: console access must be protected like a password</td>
+</tr>
+<tr>
+<td>Scanning</td>
+<td>Port 9090 (Cockpit) open on every server, unused</td>
+<td>Firewall role now removes <code>cockpit</code> and <code>dhcpv6-client</code>, with a guard so <code>ssh</code> can never be removed</td>
+</tr>
+<tr>
+<td>Scanning</td>
+<td>NFS looked closed from Kali but was open inside the lab</td>
+<td>False positive caused by Kali’s VMware NAT adapter; checked from the server side before reporting</td>
+</tr>
+<tr>
+<td>Scanning</td>
+<td>Mistyped target <code>192.168.169</code> pointed nmap outside the lab</td>
+<td>Stopped the scan; the target is now set once in a variable</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Chapter 2: Project 1, Linux sysadmin and server migration</h2>
+<p>Everything from the pre-migration backups onward: patching, backups, Kickstart, logging and the Proxmox host. Newest first in each table.</p>
+<h3>Incident log</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Date</th>
+<th>Problem</th>
+<th>Root cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dec 17, 2026</td>
+<td>zabbixnode’s backup key refused by nfsnode, though Ansible reported it added</td>
+<td>Four delegated tasks wrote the same authorized_keys file at once; one write overwrote another</td>
+<td>Added throttle: 1 to the task and reran; all four keys tested over SFTP</td>
+</tr>
+<tr>
+<td>Dec 17, 2026</td>
+<td>Rolling patch run stopped at reponode (HTTP 403 on the health check)</td>
+<td>One health-check URL for every server; the repo server has no page at /, so Apache refuses it</td>
+<td>A health_url per server in inventory/host_vars; rerun patched all five with failed=0</td>
+</tr>
+<tr>
+<td>Dec 17, 2026</td>
+<td>dc-homelab unreachable from Ansible (WinRM timeout)</td>
+<td>DC still booting after disk repair; LAN tests misled because Ansible actually connects over Tailscale</td>
+<td>Traced the real path with <code>getent hosts</code>, tested port 5986 on the Tailscale IP, retried once the DC was up</td>
+</tr>
+<tr>
+<td>Dec 17, 2026</td>
+<td>Six VMs would not start: “virtual disk needs repair”</td>
+<td>Laptop slept with VMs running; snapshot layers were left half-written</td>
+<td><code>vmware-vdiskmanager -R</code> on every layer; 6 corrupted layers repaired</td>
+</tr>
+<tr>
+<td>Dec 17, 2026</td>
+<td>Reverting zabbix_server to a snapshot did not fix it</td>
+<td>The damaged layer sat underneath the snapshot, so the revert stacked a new layer on top of it</td>
+<td>Repaired the parent layer (<code>-000005</code>) directly</td>
+</tr>
+<tr>
+<td>Phase 1</td>
+<td>Several build problems (AD, Ansible, scanning)</td>
+<td>See Chapter 1</td>
+<td>See that section</td>
+</tr>
+</tbody>
+</table></div>
+<h3>Incident: VM disks needed repair after the laptop slept (Dec 17, 2026)</h3>
+<p><strong>Symptom.</strong> zabbix_server would not start: “The specified virtual disk needs repair. Cannot open the disk <code>zabbix_server-000006.vmdk</code> or one of the snapshot disks it depends on.” web_server_backup then failed the same way.</p>
+<p><strong>Investigation.</strong></p>
+<ol>
+<li>Reverted zabbix_server to the <code>before-migration</code> snapshot. The error came back on a brand-new layer, <code>-000007</code>. A new layer is empty, so the damage had to be in a layer underneath it.</li>
+<li>Made a safety copy of the VM folder with robocopy before changing anything.</li>
+<li>Ran VMware’s repair tool on every layer of every VM:</li>
+</ol>
+<pre><code>$vd = &quot;C:\Program Files (x86)\VMware\VMware Workstation\vmware-vdiskmanager.exe&quot;
+Get-ChildItem C:\VMs -Recurse -Filter &quot;*.vmdk&quot; | Where-Object { $_.Name -notmatch '-s\d{3}\.vmdk$' } | ForEach-Object { &quot;== $($_.FullName)&quot;; &amp; $vd -R $_.FullName }
+</code></pre>
+<ol>
+<li>Ran it a second time to confirm nothing was left to repair.</li>
+</ol>
+<p><strong>Root cause.</strong> The laptop went to sleep with the VMs running. The snapshot layer each VM was writing to at the time was left half-written.</p>
+<p><strong>Fix.</strong> The tool reported and repaired six damaged layers in total:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>VM</th>
+<th>Layer repaired</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>zabbix_server</td>
+<td><code>-000005</code></td>
+</tr>
+<tr>
+<td>Domain Controller</td>
+<td><code>-000003</code></td>
+</tr>
+<tr>
+<td>nfs_server</td>
+<td><code>-000004</code></td>
+</tr>
+<tr>
+<td>repo_server</td>
+<td><code>-000006</code></td>
+</tr>
+<tr>
+<td>web_server</td>
+<td><code>-000005</code></td>
+</tr>
+<tr>
+<td>web_server_backup</td>
+<td><code>-000004</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Afterwards all five Linux servers answered <code>ansible all -m ping</code>, and <code>systemctl --failed</code> was empty on every one.</p>
+<p><strong>What I learned.</strong></p>
+<ul>
+<li>Reverting a snapshot does not fix a damaged parent layer; it just adds another layer on top of it.</li>
+<li>A safety copy before any repair means a failed repair can’t make things worse.</li>
+<li>A tool that “locks” a running VM’s disk (<code>FileIO_Lock failed</code>) is not a new error, just a sign the VM is in use.</li>
+</ul>
+<p><strong>Prevention.</strong> Shut down VMs (VM → Power → Shut Down Guest) before closing the laptop or taking it out. Moving the lab to an always-on mini PC removes the risk entirely.</p>
+<h3>Incident: domain controller unreachable from Ansible (Dec 17, 2026)</h3>
+<p><strong>Symptom.</strong> After the disk repair, every Linux server answered Ansible but dc-homelab did not:</p>
+<pre><code>dc-homelab | UNREACHABLE! ... port=5986 ... Connection to dc-homelab timed out
+</code></pre>
+<p><strong>Investigation.</strong></p>
+<ol>
+<li><code>ping 192.168.1.167</code> from controlnode: “Destination Host Unreachable”. The DC looked cut off from the network.</li>
+<li>On the DC, <code>ipconfig</code> showed the right address (192.168.1.167), and it could ping the router. So the DC’s own networking was fine.</li>
+<li>From controlnode, even the router (192.168.1.1) was unreachable on the home-network adapter. That adapter is bridged to the Mac’s Ethernet port, which wasn’t connected. That explained the failed pings, but not Ansible, because...</li>
+<li><code>getent hosts webnode dc-homelab</code> showed both names resolve to <strong>Tailscale</strong> addresses (100.x). Ansible never uses the home network at all.</li>
+<li>Tested WinRM directly on the DC’s Tailscale address:</li>
+</ol>
+<pre><code>timeout 3 bash -c '&lt;/dev/tcp/100.72.22.53/5986' &amp;&amp; echo open || echo closed
+</code></pre>
+<p>Result: open. A retry of <code>ansible dc-homelab -m ansible.windows.win_ping</code> returned <code>pong</code>.</p>
+<p><strong>Root cause.</strong> The DC had not finished starting (or reconnecting to Tailscale) after its disk repair when the first test ran. The home-network ping failures were a red herring: a real but separate issue on a path Ansible doesn’t use.</p>
+<p><strong>What I learned.</strong></p>
+<ul>
+<li>Check which path a tool actually uses (<code>getent hosts</code>, the inventory) before debugging the network.</li>
+<li>Test one layer at a time: address (<code>ipconfig</code>), local network (ping the router), then the exact port the tool needs.</li>
+<li>Windows servers can take minutes to be reachable after a rough restart; retry before changing firewall rules.</li>
+</ul>
+<p><strong>Prevention.</strong> Start the DC first and wait for it to be fully up before testing the rest. Keep the Mac’s Ethernet plugged in at home so the home-network path works too.</p>
+<h3>Incident: patch run stopped by its own health check</h3>
+<p><strong>Symptom.</strong> The first real run of <code>playbooks/patch.yml</code> patched backupnode and reponode, then failed on reponode with HTTP 403 Forbidden at <code>http://localhost/</code>. zabbixnode and nfsnode were never touched.</p>
+<p><strong>Root cause.</strong> The playbook checked the same URL on every web server. reponode serves a package mirror, not a website, so Apache has no index page at <code>/</code> and returns 403. The server itself was healthy.</p>
+<p><strong>Fix.</strong> I gave each server its own check address in <code>inventory/host_vars</code> (the folder has to sit next to <code>inventory/hosts.ini</code>):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Server</th>
+<th>health_url</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>webnode, backupnode</td>
+<td><code>http://localhost/</code></td>
+</tr>
+<tr>
+<td>reponode</td>
+<td><code>http://localhost/BaseOS/repodata/repomd.xml</code></td>
+</tr>
+<tr>
+<td>zabbixnode</td>
+<td><code>http://localhost/zabbix/</code></td>
+</tr>
+<tr>
+<td>nfsnode</td>
+<td>none (check skipped)</td>
+</tr>
+</tbody>
+</table></div>
+<p>After <code>ansible-lint</code> and a <code>--check --diff</code> dry run, the real run finished with <code>failed=0</code> on all five servers. A second run showed <code>changed=0</code> everywhere.</p>
+<p><strong>What I learned.</strong></p>
+<ul>
+<li><code>serial: 1</code> with <code>max_fail_percentage: 0</code> did its job: one bad result stopped the rollout before it reached the other servers.</li>
+<li>A health check has to test what that server actually does. One URL for every host gives false alarms.</li>
+<li>Leaving off <code>--check</code> makes the run live. My first run patched two servers for real because I forgot the flag.</li>
+</ul>
+<p><strong>Prevention.</strong> Dry run first with <code>--check --diff</code>, and add a <code>health_url</code> for every new server when it joins the inventory.</p>
+<h3>Incident: a backup key lost to parallel writes</h3>
+<p><strong>Symptom.</strong> <code>playbooks/backup-target.yml</code> reported <code>changed</code> and <code>failed=0</code> for all four servers. Testing each key afterwards, webnode, backupnode and reponode logged in to nfsnode over SFTP, but zabbixnode got <code>Permission denied (publickey)</code>.</p>
+<p><strong>Investigation.</strong> The <code>--diff</code> output from the run showed the problem. zabbixnode’s write and webnode’s write both started from an empty <code>authorized_keys</code> file (<code>@@ -0,0 +1 @@</code>). webnode saved last, so its version of the file, holding only its own key, replaced zabbixnode’s.</p>
+<p><strong>Root cause.</strong> The task used <code>delegate_to: nfsnode</code>, so all four servers ran it at the same moment against one file on one host. Each run read the file, added its key and saved it. Two read the empty file before either saved.</p>
+<p><strong>Fix.</strong> Added <code>throttle: 1</code> to that task so the writes happen one at a time, then reran the playbook. Only zabbixnode changed; the other three keys stayed as they were. All four keys then passed an SFTP login test.</p>
+<p>In the same run I locked the <code>backup</code> user to SFTP with a <code>Match User backup</code> / <code>ForceCommand internal-sftp</code> drop-in, checked by <code>sshd -t</code> before saving. A command login now returns “This service allows sftp connections only.”</p>
+<p><strong>What I learned.</strong></p>
+<ul>
+<li>“changed” means a task ran, not that its result survived. Test the outcome, not the task status.</li>
+<li>Any task delegated to one host from many hosts that edits a shared file needs <code>throttle: 1</code> (or <code>run_once</code> with a loop).</li>
+<li><code>restrict</code> on a key blocks terminals and forwarding but still allows commands; <code>ForceCommand internal-sftp</code> closes that gap.</li>
+</ul>
+<p><strong>Prevention.</strong> Use <code>throttle: 1</code> on delegated tasks that write one file, and finish every access change with a test from each client.</p>
+<h3>Smaller issues (newest first)</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>What was really going on</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dec 21: both Wazuh 5.0 enrollment tokens were exposed in plain text while enrolling agents</td>
+<td>The tokens were unlimited-use and valid for about another day, so anyone holding one could enroll a rogue agent and push fake events into the SIEM. Enrolled agents don’t need the token after enrollment; they use their own keys.</td>
+<td>Investigated first: wazuh-manager-authd --list-enrollment-tokens showed 7 uses on one token (exactly my 7 agents) and 0 on the other, so nothing unexpected had enrolled. Revoked both with --revoke-enrollment-token and confirmed REVOKED yes. Left zero valid tokens; a new one will be created just in time, straight into the vault with no_log, when devopsnode is built. Lessons: treat any exposed secret as compromised; revoke what nothing needs instead of rotating it; check usage records to rule out abuse.</td>
+</tr>
+<tr>
+<td>Dec 21: Proxmox had no backup job at all, and the first test backup was stamped 15:33 when it was 8:33 p.m.</td>
+<td>No /etc/pve/jobs.cfg and an empty vzdump.cron: VMs had never been backed up as a whole (restic covers Linux files only, not the DC or VM state). The host timezone was America/Adak (UTC-10), picked at install, so a 03:00 schedule would have run at 8 a.m. Also, local (64 GB free, same disk as the ISOs) was too small for even one full set.</td>
+<td>Created a 200 GB thin LV in pve/data, checked it was blank with blkid (rc=2) before mkfs.ext4, mounted it by label via fstab, and added it as backup-only storage with is_mountpoint (so an unmounted volume can’t fill root) and keep-last=3. Tested one VM by hand first (webnode: 24 s, 3.2 GB, guest-agent fs-freeze, site stayed up). Set the timezone to America/New_York. Then scheduled a nightly 03:00 snapshot job for all VMs except reponode, which is rebuildable from code and Red Hat and would have made 3 nights not fit. Lesson: a backup you haven’t test-restored or test-run is a hope; and check the clock before trusting a schedule.</td>
+</tr>
+<tr>
+<td>Dec 21: reponode’s root volume was 82% full (7.7 GB free) after the update mirror sync; qm resize then said command not found</td>
+<td>The 14.7 GB of synced Red Hat updates on top of the DVD mirror left little headroom for future minor releases. qm is a Proxmox host command, so it doesn’t exist inside the VM: the hypervisor owns the virtual disk, and the guest only owns its partitions and LVM.</td>
+<td>Grew the virtual disk on Proxmox (qm resize 105 scsi0 +40G, 64 → 104 GB), then live inside reponode: growpart /dev/sda 2, pvresize /dev/sda2 (VFree 40 GB), lvextend -r -l +100%FREE on the root LV, which grew XFS while mounted. Root went 41 → 81 GB, 42% used, 48 GB free, no reboot or downtime. Lesson: each layer (disk → partition → PV → LV → filesystem) must be told about the new space in turn; check lsblk before and after.</td>
+</tr>
+<tr>
+<td>Dec 21: patch.yml stopped at zabbixnode: No available modular metadata for modular package</td>
+<td>createrepo_c builds the package index but not the module index. zabbixnode was the only server with modular packages installed (from its Zabbix web stack), so dnf saw newer module packages it couldn’t place and refused. max_fail_percentage: 0 stopped the run before nfsnode and wazuhnode were touched; zabbixnode was unchanged.</td>
+<td>Copied Red Hat’s modules.yaml from reponode’s dnf cache into the mirror with modifyrepo_c --mdtype=modules, cleaned zabbixnode’s metadata, and re-ran patch.yml: all six servers on kernel 741 (RHEL 9.9), 0 updates left, every agent and service active. Added the same module step to the nightly sync script so it can’t regress. Lesson: a mirror needs every kind of metadata the source repo has, not just the package list.</td>
+</tr>
+<tr>
+<td>Dec 21: Wazuh reported CVEs, but patch.yml had nothing to install</td>
+<td>reponode’s mirror was a frozen copy of the RHEL 9.8 DVD, so no newer packages ever reached the servers. dnf check-update showed only Zabbix updates (from Zabbix’s own repo).</td>
+<td>Registered only reponode to the no-cost Developer Subscription with an activation key (vault, no_log), reposync’d the newest BaseOS and AppStream packages (1.7 GB + 13 GB) into /var/www/html/updates, built the index with createrepo_c (it hadn’t been installed the first time, so the repo had no repodata), and added both as signed repos on every server. 223-295 updates per server; patched with the rolling patch.yml after Proxmox snapshots. Moved the lab to RHEL 9.9. Nightly sync uses --delete so the 41 GB root volume doesn’t fill.</td>
+</tr>
+<tr>
+<td>Dec 21: controlnode’s clock was about 17 hours behind</td>
+<td>The VM paused while the Mac slept. chrony knew (61,642 s slow) but by default only steps the clock in its first 3 updates after boot, then slews slowly.</td>
+<td>chronyc makestep to fix it now; set makestep 1.0 -1 in /etc/chrony.conf so it steps whenever it’s more than 1 s off. Matters for TLS, Kerberos, and log and commit timestamps.</td>
+</tr>
+<tr>
+<td>Dec 21 (Project 2): first Wazuh 5.0 agent installed and running but never enrolled; log showed adr_unreachable to 192.168.1.174 port 1517</td>
+<td>Wazuh 5.0 added port 1517, where agents fetch the manager’s CA (checked against a pin inside the enrollment token) before enrolling. The firewall group_vars had been written from 4.x port lists (1514, 1515, 55000). “after 0 ms” meant firewalld was refusing it, not a timeout.</td>
+<td>Checked what was really listening with ss -tlnp (443, 1514, 1515, 1517; indexer 9200/9300 localhost-only; API 55000 not on the network). Opened 1517, removed the unused 55000 (the firewall role adds but never removes ports, so closed by hand and logged as a role fix; fixed later that day: the role now reads the open ports and closes any not in firewall_ports, proven by planting 8888/tcp on webnode and watching one run remove it). The agent retried and enrolled within seconds; rollout to all five Linux servers followed. Lesson: build firewall rules from what the service actually listens on, not from older docs.</td>
+</tr>
+<tr>
+<td>Dec 20: during password rotation, Zabbix web showed Access denied for user ‘zabbix’@’localhost’, then Ansible’s Windows login was rejected</td>
+<td>Both were mismatches between two copies of a secret: the password typed into ALTER USER differed from the vault’s, and ansible-svc was reset in AD a second time after the vault was updated. Checking the vault with ansible-vault view also displayed the password, which ended up in a screenshot.</td>
+<td>Made the vault the single source of truth: set MariaDB from the vault with an ad-hoc ALTER USER using {{ vault_zabbix_db_password }}, so it’s never typed. Replaced the displayed ansible-svc password with a new 32-character one and verified it with win_ping instead of viewing it. Lessons: change a secret in one place and push it everywhere from there; test secrets, don’t display them.</td>
+</tr>
+<tr>
+<td>Dec 20: re-promoting the demoted old DC: homelab-dc.local said DNS name does not exist</td>
+<td>IPv4 DNS had been pointed at the new DC, but the IPv6 DNS entry was still ::1 (itself), left over from being a DC. Windows asked that first, and its own DNS server no longer held the domain’s zone. Resolve-DnsName -Server 192.168.1.166 worked, which proved the new DC was fine.</td>
+<td>netsh interface ipv6 delete dnsservers “Ethernet0” all, then flushdns; it resolved to .166 and the promotion succeeded: two DCs, 0 replication failures. Also: a Ctrl+C’d demotion on the wrong DC changed nothing (hostname check first, every time).</td>
+</tr>
+<tr>
+<td>Dec 20: new DC (dc-homelab2) logged LDAP bind and RID pool failures after promotion</td>
+<td>Get-ADDomainController showed the old DC at 100.72.22.53, its Tailscale address. The old DC registers every adapter in AD DNS, including Tailscale, and the new DC (not on Tailscale) can’t reach 100.x. Replication itself showed 0 failures.</td>
+<td>Fixed: on the old DC, stopped its Tailscale adapter registering (Set-DnsClient -RegisterThisConnectionsAddress $false). The record’s timestamp of 0 showed it was a static record the DNS server creates for every address it listens on, so also limited the DNS service to the LAN (dnscmd /resetlistenaddresses 192.168.1.167), restarted DNS and deleted the 100.x record. dc-homelab now resolves only to 192.168.1.167. A command was first run on the HP laptop by mistake (harmless, reverted). Lesson: check hostname before running anything when several Windows screens are open.</td>
+</tr>
+<tr>
+<td>Dec 20: new Windows Server VM wouldn’t boot: Could not read from CDROM (code 0004)</td>
+<td>The ISO was Microsoft’s Languages and Optional Features disc (…SERVER_LOF_PACKAGES_OEM.iso), linked as “ISO” in the page’s Overview text, not the bootable evaluation ISO.</td>
+<td>Downloaded via Get started for free → Download the ISO, checked the file name contained SERVER_EVAL before downloading into Proxmox. Also: RDP to the new server timed out because its network was Public; opened the Remote Desktop rule for all profiles.</td>
+</tr>
+<tr>
+<td>Dec 20: copying /srv/backups to the new nfsnode looked stuck</td>
+<td>Not stuck, just slow: the tar stream went old VM → controlnode → new VM over Tailscale, slower than estimated. A second terminal showed du climbing (397 MB of 585 MB) and that SSH to the new host wasn’t waiting on a fingerprint prompt.</td>
+<td>Let it finish; du -s matched exactly on both (598,540 KB). After the switch: chown -R backup:backup and restorecon on the copied files, then backup-target.yml to re-trust nfsnode’s new host key on every server. Lesson: measure progress before assuming a hang; a host rebuild changes its SSH key, so clients must be told.</td>
+</tr>
+<tr>
+<td>Dec 20: migrated Zabbix web page opened the setup wizard, then the Admin login failed</td>
+<td>The data was fine. The web front end’s settings file (/etc/zabbix/web/zabbix.conf.php) had been made by clicking through the wizard in Phase 1, so Ansible never created it on the rebuild. My first password reset ran through ansible -m shell, and the server’s shell swallowed the $ signs in the password hash, saving a broken value.</td>
+<td>Re-ran the wizard (localhost, database zabbix, user zabbix, password from the vault), then reset the Admin password from inside the MariaDB prompt, where $ is literal, and cleared attempt_failed. Logged in and changed the password. To do: have Ansible template zabbix.conf.php. Lessons: anything clicked in a GUI is a gap in the automation; mind shell quoting when passing $ through Ansible.</td>
+</tr>
+<tr>
+<td>Dec 20: Zabbix database import seemed stuck; SHOW PROCESSLIST showed Zabbix server writes waiting on a table lock</td>
+<td>zabbix-server on the new VM was still running during the import, so it was trying to write into history_uint while the dump was reloading that same table. That risked a duplicate-key error halfway through. The slowness itself was normal: 714 MB over Tailscale plus index rebuilds on a 4 GB VM.</td>
+<td>Stopped zabbix-server from a second terminal without interrupting the import and confirmed it was inactive; the import finished with exit code 0 and 415 hosts and templates. Lesson: stop every writer on both sides before loading a database, and confirm the stop, not just run it.</td>
+</tr>
+<tr>
+<td>Dec 20: new Zabbix server logged first network error for every agent</td>
+<td>Expected while it ran on the temporary address .182: each agent only accepts the server at 192.168.1.171.</td>
+<td>Shut the old VM down, moved the new one to .171 (nmcli on the console, not over SSH), renamed it and its Tailscale name; the log then showed connection restored.</td>
+</tr>
+<tr>
+<td>Dec 20: zabbixnode-new install looped on Could not resolve host: http</td>
+<td>The boot line was typed with http:// twice (http://http://192.168.1.170/...), so the installer looked for a server called http</td>
+<td>Stopped and started VM 103 with qm, retyped the line with one http://; the install finished hands-off. Read the boot line once before pressing Enter.</td>
+</tr>
+<tr>
+<td>Dec 19: rebuilt backupnode (Proxmox VM 102) could reach the router but not the internet; the Tailscale repo download hung</td>
+<td>Its settings were right (ip -br a: 192.168.1.172/24 on ens18; ip route: default via 192.168.1.1; ping to the router worked). The old backupnode in VMware had been started again with the other laptop VMs after the laptop reboot, so two machines claimed 192.168.1.172 and the router sent replies to the old one.</td>
+<td>Shut down the old VM in VMware and waited for the router to update its address table; the new server joined Tailscale, site.yml ran with failed=0, a backup went into the existing repository and its logs arrived on nfsnode. Rule: after a reboot, start only the laptop VMs not yet migrated. Lesson: when settings look right but replies go missing, check for a duplicate IP.</td>
+</tr>
+<tr>
+<td>Dec 19: Windows laptop (VM host) pointer moved, scrolled and clicked by itself</td>
+<td>Ruled out remote control first: disconnected Wi-Fi and the phantom input continued offline, so it was a hardware fault. Turning the touchpad off did not stop it; unplugging the USB mouse did, so the mouse was faulty. A phantom click had also removed zabbix_server from VMware’s list (files untouched).</td>
+<td>Locked the screen so stray clicks could not reach VMware, then shut the laptop down. Checked the battery (no swelling), replaced the mouse, re-added zabbix_server by opening its .vmx, restarted the VMs one at a time; all answered Ansible ping. Website unaffected because webnode already runs on Proxmox. Lesson: isolate first (network off), then diagnose.</td>
+</tr>
+<tr>
+<td>Dec 19: rebuilt webnode unreachable (SSH timed out over Tailscale), so the site was down</td>
+<td>qm list showed both Proxmox VMs stopped. Proxmox VMs do not start after a host restart unless Start at boot is set.</td>
+<td>qm start 101 and qm set 101 --onboot 1; the next backup-target run reached all five servers with changed=0. Every migrated VM now gets onboot 1 (added to the build runbook). Lesson: plan for the host rebooting, not just the guests.</td>
+</tr>
+<tr>
+<td>Dec 19: backup.yml hung on the rebuilt webnode at Check whether this server’s repository exists</td>
+<td>The new server had never connected to nfsnode, so restic’s SSH session sat waiting on the host-key question with nobody to answer it. The old servers had learned the key during manual SFTP tests, a step the playbook never covered.</td>
+<td>Stopped it, ran the accept-new SFTP test, reran: repository found, existing snapshots kept. Permanent fix: backup-target.yml reads nfsnode’s real host key and installs it on every server.</td>
+</tr>
+<tr>
+<td>Dec 19: rebuilt webnode had no package source except Tailscale</td>
+<td>In Phase 1 the reponode repo file was set by hand on each server; no role covered it, so site.yml would have failed at the first package install</td>
+<td>Wrote repos.yml (BaseOS and AppStream from reponode, now with gpgcheck on), made it the first step of site.yml, and added backups and logging to site.yml. Rebuilding from code exposed the manual steps.</td>
+</tr>
+<tr>
+<td>Dec 19: first kstest install stopped with Kickstart file /run/install/ks.cfg is missing</td>
+<td>cat /proc/cmdline in the installer shell showed inst.ks=192.168.1.170/... with no http://, so the installer looked for a local file and never brought the network up (ip -br a: no address)</td>
+<td>Restarted the VM and used inst.ks=http://192.168.1.170/ks/kstest.cfg ip=dhcp; the install finished hands-off and SSH with the key worked. Also: Proxmox VMs boot SeaBIOS by default, so the boot menu edits with Tab, not e.</td>
+</tr>
+<tr>
+<td>Dec 19: restic-backup.service failed on all four servers; the same script worked when run by hand</td>
+<td>journalctl showed: unable to locate cache directory, neither $XDG_CACHE_HOME nor $HOME are defined. A systemd service running as root gets no $HOME, unlike a login shell.</td>
+<td>Added CacheDirectory=restic and RESTIC_CACHE_DIR=/var/cache/restic to the unit. All four servers then backed up (webnode 22 MiB, zabbixnode 708 MiB). Lesson: test a service the way systemd runs it, and read journalctl before guessing.</td>
+</tr>
+<tr>
+<td>Dec 19: backup.yml dry run failed at Turn on the nightly timer</td>
+<td>In check mode the timer file is never written, so systemd cannot find it</td>
+<td>Expected; added ignore_errors only in check mode so dry runs finish cleanly, real failures still fail</td>
+</tr>
+<tr>
+<td>Dec 19: ssh root@192.168.1.160 from controlnode said No route to host</td>
+<td>controlnode’s home adapter (192.168.1.168) is bridged to the Mac’s Ethernet port, and no cable was plugged in, so it had no path to the home network. Second time this has happened.</td>
+<td>Plugged the Mac into the router; ping and SSH worked. Kept the NAT adapter connected for internet. Check the cable first whenever controlnode can’t see the LAN.</td>
+</tr>
+<tr>
+<td>Dec 19: Proxmox domain fixed</td>
+<td>Follow-up to the Dec 18 hostname entry</td>
+<td>sed on /etc/hosts and /etc/resolv.conf; hostname -f now shows pve.home.arpa</td>
+</tr>
+<tr>
+<td>Dec 18: Proxmox hostname -f showed pve.mynetworksettings.com</td>
+<td>The installer kept the domain the Verizon router hands out by DHCP</td>
+<td>Replace it with home.arpa (reserved for home networks) in /etc/hosts and /etc/resolv.conf (pending)</td>
+</tr>
+<tr>
+<td>Dec 18: Rufus showed MBR and BIOS for a UEFI machine</td>
+<td>In DD Image mode Rufus copies the ISO byte for byte and ignores those settings; the Proxmox ISO is hybrid</td>
+<td>Wrote in DD mode; it booted in UEFI mode first time</td>
+</tr>
+<tr>
+<td>Dec 17: rsyslog over TCP 514 would have been blocked</td>
+<td>SELinux labels TCP 514 as rsh_port_t; syslog’s TCP ports are 601 and 20514</td>
+<td>Checked semanage port -l before deploying and used 20514; corrected the Project 1 guide</td>
+</tr>
+<tr>
+<td>Dec 17: restic password was only 3 characters</td>
+<td>A short familiar password went into the vault instead of the generated one</td>
+<td>Caught by checking its length without printing it; generated a 44-character one, saved it in the password manager first, swapped it in with a decrypt-edit-encrypt pipe</td>
+</tr>
+<tr>
+<td>Dec 17: duplicate dict key warning for vault_admin_pw_hash</td>
+<td>The step that adds the hash ran twice</td>
+<td>Removed the first copy with awk in the same pipe; confirmed exactly one line</td>
+</tr>
+<tr>
+<td>Dec 17: vault update produced no new file (hash length 0)</td>
+<td>A multi-line paste with backslash line breaks did not run</td>
+<td>Ran it one line at a time; the real vault was never touched because the mv step had not run</td>
+</tr>
+<tr>
+<td>Dec 17: tee said No such file or directory for host_vars</td>
+<td>The host_vars folder did not exist; it belongs next to inventory/hosts.ini</td>
+<td>Found the inventory with grep inventory ansible.cfg, then mkdir -p inventory/host_vars</td>
+</tr>
+<tr>
+<td>Dec 17: first patch run went live instead of a dry run</td>
+<td>The --check flag was left off</td>
+<td>No harm, thanks to serial: 1 and the health checks; now every run starts with --check --diff</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Chapter 3: Project 2, Wazuh and Kali</h2>
+<p>The Wazuh and update-mirror problems so far are in the Chapter 2 table (the Dec 21 rows). Findings from the attack tests will be added here as testing runs.</p>
+<h2>Prevention habits</h2>
+<ul>
+<li>Shut down VMs before the laptop sleeps or leaves the house.</li>
+<li>Take a snapshot before any risky change, and a safety copy before any repair.</li>
+<li>Copy, verify, then delete. Never delete the only copy.</li>
+<li>Find out which path a tool really uses before debugging the network.</li>
+<li>Test one layer at a time: address, local network, then the exact port.</li>
+<li>Don’t hide errors (<code>2&gt;/dev/null</code>) while diagnosing.</li>
+<li>Check a scan target before running it, and set it once in a variable.</li>
+<li>Confirm a security finding from the server side before reporting it.</li>
+</ul>
+</div>
+<div class="manline foot"><span><a href="./">index</a></span><span>deployed with Ansible</span><span>TROUBLESHOOTING(7)</span></div>
+</div>
+</body>
+</html>

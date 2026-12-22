@@ -5,3 +5,5 @@
   roles:
     - role: apache
       tags: [apache]
+    - role: portfolio
+      tags: [portfolio]

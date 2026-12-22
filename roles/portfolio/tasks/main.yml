@@ -1,0 +1,56 @@
+---
+- name: Find the documents on controlnode (kept outside the repo)
+  ansible.builtin.set_fact:
+    portfolio_doc_files: "{{ query('ansible.builtin.fileglob', portfolio_docs_src ~ '/*.pdf') }}"
+
+- name: Note which documents and photo exist, so the page only links to real files
+  ansible.builtin.set_fact:
+    portfolio_doc_names: "{{ portfolio_doc_files | map('basename') | list }}"
+    portfolio_has_photo: "{{ query('ansible.builtin.fileglob', portfolio_docs_src ~ '/photo.jpg') | length > 0 }}"
+
+- name: Stylesheet and the public troubleshooting log
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ portfolio_web_root }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - styles.css
+    - troubleshooting.html
+
+- name: Portfolio page
+  ansible.builtin.template:
+    src: index.html.j2
+    dest: "{{ portfolio_web_root }}/index.html"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Documents folder
+  ansible.builtin.file:
+    path: "{{ portfolio_web_root }}/docs"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Documents (resume, certificate, reports)
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ portfolio_web_root }}/docs/{{ item | basename }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ portfolio_doc_files }}"
+  loop_control:
+    label: "{{ item | basename }}"
+
+- name: Photo (kept outside the repo, metadata already stripped)
+  ansible.builtin.copy:
+    src: "{{ portfolio_docs_src }}/photo.jpg"
+    dest: "{{ portfolio_web_root }}/photo.jpg"
+    owner: root
+    group: root
+    mode: "0644"
+  when: portfolio_has_photo

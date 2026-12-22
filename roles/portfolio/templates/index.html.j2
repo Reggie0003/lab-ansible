@@ -1,0 +1,179 @@
+{% set man = (portfolio_name.split() | first | upper) ~ '(1)' %}
+<!DOCTYPE html>
+<!-- Managed by Ansible (roles/portfolio). Manual edits will be overwritten. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ portfolio_name | e }}: {{ portfolio_headline | e }}</title>
+<meta name="description" content="{{ portfolio_summary | e }}">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="page">
+
+<div class="term">
+  <div class="term-bar"><i></i><i></i><i></i><span>{{ portfolio_name.split() | first | lower }}@{{ inventory_hostname }}: ~</span></div>
+  <p class="prompt"><span class="ps1">[admin@{{ inventory_hostname }} ~]$</span> man {{ portfolio_name.split() | first | lower }}<span class="cursor"></span></p>
+</div>
+
+<div class="manline"><span>{{ man }}</span><span>System Administrator's Manual</span><span>{{ man }}</span></div>
+
+<div class="layout">
+<aside class="side">
+<section class="name">
+  <div>
+    <h2>NAME</h2>
+    <div class="body">
+      <h1><b>{{ portfolio_name | e }}</b>{{ portfolio_headline | e }}</h1>
+    </div>
+  </div>
+{% if portfolio_has_photo %}
+  <img class="photo" src="photo.jpg" alt="Photo of {{ portfolio_name | e }}" width="112" height="112">
+{% endif %}
+</section>
+
+<section>
+  <h2>SYNOPSIS</h2>
+  <div class="body">
+    <ul class="synopsis">
+      <li><span class="k">location</span>{{ portfolio_location | e }}</li>
+{% if portfolio_email %}
+      <li><span class="k">email</span><a href="mailto:{{ portfolio_email }}">{{ portfolio_email | e }}</a></li>
+{% endif %}
+{% if portfolio_phone %}
+      <li><span class="k">phone</span><a href="tel:{{ portfolio_phone | regex_replace('[^0-9+]', '') }}">{{ portfolio_phone | e }}</a></li>
+{% endif %}
+{% if portfolio_github %}
+      <li><span class="k">github</span><a href="{{ portfolio_github }}">{{ portfolio_github | regex_replace('^https?://', '') | e }}</a></li>
+{% endif %}
+{% if portfolio_linkedin %}
+      <li><span class="k">linkedin</span><a href="{{ portfolio_linkedin }}">{{ portfolio_linkedin | regex_replace('^https?://(www\\.)?', '') | e }}</a></li>
+{% endif %}
+{% if 'resume.pdf' in portfolio_doc_names %}
+      <li><span class="k">resume</span><a href="docs/resume.pdf">resume.pdf</a></li>
+{% endif %}
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>CERTIFICATIONS</h2>
+  <div class="body">
+    <dl>
+      <dt>Red Hat Certified System Administrator (RHCSA)</dt>
+      <dd>
+{% if 'rhcsa.pdf' in portfolio_doc_names %}
+        <a href="docs/rhcsa.pdf">certificate</a>
+{% elif portfolio_rhcsa_verify_url %}
+        <a href="{{ portfolio_rhcsa_verify_url }}">verify</a>
+{% else %}
+        Red Hat
+{% endif %}
+      </dd>
+      <dt>Cisco CCNA</dt><dd>in progress</dd>
+    </dl>
+  </div>
+</section>
+
+<section>
+  <h2>SEE ALSO</h2>
+  <div class="body">
+    <p><a href="https://github.com/Reggie0003/lab-ansible">lab-ansible</a>, <a href="https://github.com/Reggie0003/picshift">picshift</a></p>
+  </div>
+</section>
+</aside>
+<div class="main">
+<section>
+  <h2>DESCRIPTION</h2>
+  <div class="body">
+    <p>{{ portfolio_summary | e }}</p>
+    <p>My home lab is where I practice this: six RHEL 9 servers and two Active Directory domain controllers on a Proxmox host, all built and managed from one Ansible repository. Re-running the code changes nothing, no router ports are open, and every server reports to monitoring and a SIEM.</p>
+  </div>
+</section>
+
+<section>
+  <h2>PROJECTS</h2>
+  <div class="body">
+
+    <div class="entry">
+      <h3>Ansible-managed RHEL 9 home lab <span class="st done">[complete]</span></h3>
+      <ul>
+        <li>Rebuilt every server with Kickstart and one <code>site.yml</code> run, then migrated it from VMware to Proxmox with its data.</li>
+        <li>Moved Active Directory to a new domain controller: all five FSMO roles transferred, 0 replication failures.</li>
+        <li>Built a Red Hat update mirror and patched the lab to RHEL 9.9 with a rolling, health-checked playbook.</li>
+        <li>Grew a live root filesystem with LVM; nightly file and whole-VM backups; the firewall closes any port not declared in code.</li>
+      </ul>
+      <div class="tools"><span>rhel9</span><span>ansible</span><span>kickstart</span><span>proxmox</span><span>active-directory</span><span>selinux</span><span>lvm</span><span>zabbix</span><span>restic</span><span>tailscale</span></div>
+      <div class="links"><a href="https://github.com/Reggie0003/lab-ansible">code</a><a href="https://github.com/Reggie0003/lab-ansible/blob/main/docs/runbooks/migrate-a-dc.md">DC migration runbook</a><a href="troubleshooting.html">troubleshooting log</a></div>
+    </div>
+
+    <div class="entry">
+      <h3>Wazuh SIEM and Kali detection lab <span class="st active">[in progress]</span></h3>
+      <ul>
+        <li>Wazuh 5.0 on its own server, with agents rolled out to Linux and Windows by an Ansible role that checks package signatures.</li>
+        <li>First detection proven: a simulated SSH brute force, traced to its source and mapped to MITRE ATT&amp;CK.</li>
+        <li>Next: eight attack tests from Kali, each judged detected, partial or missed, and every gap fixed and re-tested.</li>
+      </ul>
+      <div class="tools"><span>wazuh</span><span>mitre-attack</span><span>kali</span><span>nmap</span></div>
+    </div>
+
+    <div class="entry">
+      <h3>PicShift, a self-hosted HR platform <span class="st planned">[deployment planned]</span></h3>
+      <ul>
+        <li>Containerized on RHEL 9 (Docker or Podman) with SELinux enforcing and every container port bound to localhost.</li>
+        <li>Published through Cloudflare Tunnel, so it needs no open ports; secrets from Ansible Vault.</li>
+      </ul>
+      <div class="tools"><span>docker</span><span>podman</span><span>cloudflare-tunnel</span><span>postgresql</span><span>node</span><span>react</span></div>
+      <div class="links"><a href="https://github.com/Reggie0003/picshift">code</a><a href="https://github.com/Reggie0003/picshift/blob/main/docs/LAB-DEPLOYMENT.md">deployment design</a></div>
+    </div>
+
+    <div class="entry">
+      <h3>DevOps and cloud extension <span class="st planned">[planned]</span></h3>
+      <p>A DevOps server for CI/CD and containers, then a small cloud piece managed as code.</p>
+      <div class="tools"><span>docker</span><span>jenkins</span><span>k3s</span><span>grafana</span><span>terraform</span><span>aws</span></div>
+    </div>
+
+  </div>
+</section>
+
+<section>
+  <h2>SKILLS</h2>
+  <div class="body">
+    <dl>
+      <dt>Linux</dt><dd>RHEL 9, systemd, SELinux, firewalld, LVM and XFS, dnf repositories, chrony, boot and storage troubleshooting</dd>
+      <dt>Automation</dt><dd>Ansible roles and Vault, idempotent playbooks, ansible-lint, Kickstart, Git</dd>
+      <dt>Windows</dt><dd>Active Directory, DNS, FSMO roles, domain controller migration, WinRM, PowerShell</dd>
+      <dt>Security</dt><dd>Wazuh, OpenSCAP CIS baselines, patching, nmap, Kali, secrets management</dd>
+      <dt>Infrastructure</dt><dd>Proxmox, VMware, snapshots and backups, Zabbix, Tailscale, TCP/IP</dd>
+    </dl>
+  </div>
+</section>
+
+<section>
+  <h2>FILES</h2>
+  <div class="body">
+    <ul class="files">
+{% if 'resume.pdf' in portfolio_doc_names %}
+      <li><a href="docs/resume.pdf">docs/resume.pdf</a><span>Resume</span></li>
+{% endif %}
+{% if 'rhcsa.pdf' in portfolio_doc_names %}
+      <li><a href="docs/rhcsa.pdf">docs/rhcsa.pdf</a><span>RHCSA certificate</span></li>
+{% endif %}
+{% for doc in portfolio_extra_docs %}
+{% if doc.file in portfolio_doc_names %}
+      <li><a href="docs/{{ doc.file }}">docs/{{ doc.file }}</a><span>{{ doc.title | e }}</span></li>
+{% endif %}
+{% endfor %}
+      <li><a href="troubleshooting.html">troubleshooting.html</a><span>Every problem I hit in the lab, and the fix</span></li>
+    </ul>
+  </div>
+</section>
+</div>
+</div>
+
+<div class="manline foot"><span>served by {{ inventory_hostname }}</span><span>deployed with Ansible</span><span>{{ man }}</span></div>
+
+</div>
+</body>
+</html>

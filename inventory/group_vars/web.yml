@@ -1,2 +1,7 @@
 firewall_services: [ssh, http, https]
 firewall_ports: [10050/tcp]
+
+# The portfolio role owns /var/www/html/index.html, so the apache test page is off.
+apache_test_page: false
+portfolio_name: "Reginald Boateng"
+portfolio_linkedin: "https://www.linkedin.com/in/YOUR-PROFILE"
