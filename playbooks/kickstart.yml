@@ -18,6 +18,7 @@
       - { name: nfsnode-new, ip: 192.168.1.183 }
       - { name: reponode, ip: 192.168.1.170 }
       - { name: wazuhnode, ip: 192.168.1.174 }
+      - { name: appnode, ip: 192.168.1.175 }
 
   tasks:
     - name: Private folder for the generated files

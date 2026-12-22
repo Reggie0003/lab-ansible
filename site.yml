@@ -8,6 +8,9 @@
 - name: Baseline (admin user, sudo, SSH key, time)
   ansible.builtin.import_playbook: playbooks/baseline.yml
 
+- name: Tailscale on Linux lab servers
+  ansible.builtin.import_playbook: playbooks/tailscale.yml
+
 - name: Security (firewalld, SELinux)
   ansible.builtin.import_playbook: playbooks/security.yml
 

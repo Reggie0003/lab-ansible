@@ -1,0 +1,8 @@
+---
+# Installs Tailscale on Linux lab servers. Joining the tailnet stays a one-time
+# manual step (sudo tailscale up), so no auth key has to be stored anywhere.
+- name: Tailscale on Linux lab servers
+  hosts: lab
+  become: true
+  roles:
+    - tailscale

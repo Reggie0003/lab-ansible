@@ -1,0 +1,4 @@
+# appnode: PicShift (containers behind Cloudflare Tunnel). No web ports: traffic arrives via the tunnel.
+firewall_services: [ssh]
+firewall_ports:
+  - 10050/tcp   # Zabbix agent on every node
