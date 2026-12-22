@@ -11,9 +11,6 @@
 - name: Tailscale on Linux lab servers
   ansible.builtin.import_playbook: playbooks/tailscale.yml
 
-- name: Tailscale on Linux lab servers
-  ansible.builtin.import_playbook: playbooks/tailscale.yml
-
 - name: Security (firewalld, SELinux)
   ansible.builtin.import_playbook: playbooks/security.yml
 
