@@ -1,7 +1,10 @@
 ---
 # Pinned to the newest versions that support ansible-core 2.15.
-# Installed before pinning (Dec 2026): ansible.posix 2.2.2,
-# ansible.windows 3.9.2, community.windows 3.3.0.
+# Tested on controlnode (Dec 2026, ansible-core 2.15.13): ansible.posix 1.6.2,
+# ansible.windows 2.8.0, community.windows 2.4.0, community.general 10.7.9,
+# microsoft.ad 1.12.1.
+# Install on a new control node with:
+#   ansible-galaxy collection install -r collections/requirements.yml
 collections:
   - name: ansible.posix
     version: ">=1.5.4,<2.0.0"
@@ -11,3 +14,5 @@ collections:
     version: ">=2.2.0,<3.0.0"
   - name: community.general
     version: ">=9.0.0,<11.0.0"
+  - name: microsoft.ad
+    version: ">=1.12.1,<2.0.0"   # warns on core 2.15 but works; revisit when core is upgraded

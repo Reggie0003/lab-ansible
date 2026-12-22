@@ -91,7 +91,7 @@ An nmap assessment from a Kali VM (lab addresses only) found port **9090 (Cockpi
 - Rescan port 9090 from Kali to confirm it is now filtered
 - `sysctl_hardening` role, then an OpenSCAP rescan to measure the improvement
 - Zabbix email alerts
-- Pin collection versions in `requirements.yml`
+- Pin collection versions in `collections/requirements.yml`
 - **Next project:** Wazuh SIEM on a new server, with agents deployed by an Ansible role and detections tested from Kali
 
 ---
