@@ -1,0 +1,66 @@
+---
+# Proxmox host baseline: timezone and nightly whole-VM backups.
+# Safe to re-run: nothing is recreated or reformatted if it already exists.
+- name: Proxmox host baseline
+  hosts: proxmox
+  vars:
+    pve_timezone: America/New_York
+    pve_backup_lv_size: 200g
+    pve_backup_path: /mnt/backups
+    pve_backup_keep: 3
+    pve_backup_schedule: "03:00"
+    pve_backup_exclude: "105"   # reponode: rebuilt from code + Red Hat instead
+  tasks:
+    - name: Set the host timezone (backup schedules use it)
+      community.general.timezone:
+        name: "{{ pve_timezone }}"
+
+    - name: Thin volume for backups in the VM pool
+      community.general.lvol:
+        vg: pve
+        thinpool: data
+        lv: backups
+        size: "{{ pve_backup_lv_size }}"
+
+    - name: Format it as ext4 (never reformats an existing filesystem)
+      community.general.filesystem:
+        dev: /dev/pve/backups
+        fstype: ext4
+        opts: -L pvebackups
+
+    - name: Mount it at boot by label
+      ansible.posix.mount:
+        path: "{{ pve_backup_path }}"
+        src: LABEL=pvebackups
+        fstype: ext4
+        opts: defaults
+        state: mounted
+
+    - name: Check whether the backups storage exists
+      ansible.builtin.command: pvesm status --storage backups
+      register: pve_storage
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Add backup-only storage that refuses to fill root if unmounted
+      ansible.builtin.command: >-
+        pvesm add dir backups --path {{ pve_backup_path }} --content backup
+        --is_mountpoint yes --prune-backups keep-last={{ pve_backup_keep }}
+      when: pve_storage.rc != 0
+      changed_when: true
+
+    - name: Check whether the nightly job exists
+      ansible.builtin.command: grep -q "storage backups" /etc/pve/jobs.cfg
+      register: pve_job
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Nightly snapshot backup of every VM except the excluded ones
+      ansible.builtin.command: >-
+        pvesh create /cluster/backup --schedule {{ pve_backup_schedule }}
+        --storage backups --mode snapshot --compress zstd
+        --all 1 --exclude {{ pve_backup_exclude }} --enabled 1
+      when: pve_job.rc != 0
+      changed_when: true
