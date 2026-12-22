@@ -1,0 +1,29 @@
+---
+# Enroll Linux servers that have no Wazuh agent yet, using a just-in-time token:
+# single-use, 15-minute lifetime, never displayed and never stored.
+- name: Enroll new Linux servers in Wazuh
+  hosts: "lab:!wazuhnode"
+  become: true
+  tasks:
+    - name: Is the agent already installed?
+      ansible.builtin.stat:
+        path: /var/ossec/bin/wazuh-agentd
+      register: wazuh_enroll_agent
+
+    - name: Mint a single-use, 15-minute enrollment token on the manager
+      ansible.builtin.command: >-
+        /var/wazuh-manager/bin/wazuh-manager-authd --create-enrollment-token
+        --address 192.168.1.174 --ttl 15m --max-uses 1
+        --description jit-{{ inventory_hostname }}
+      delegate_to: wazuhnode
+      register: wazuh_enroll_token
+      changed_when: true
+      no_log: true
+      when: not wazuh_enroll_agent.stat.exists
+
+    - name: Install and enroll the agent with that token
+      ansible.builtin.include_role:
+        name: wazuh_agent
+      vars:
+        wazuh_agent_enrollment_token: "{{ wazuh_enroll_token.stdout | default('') }}"
+      when: not wazuh_enroll_agent.stat.exists
