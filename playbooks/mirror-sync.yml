@@ -20,6 +20,14 @@
             dir=/var/www/html/updates/${pair##*:}
             dnf reposync --repoid="$repo" --newest-only --delete --norepopath -p "$dir"
             createrepo_c --update "$dir"
+            # AppStream has modules: copy Red Hat's module index into the mirror
+            dnf -q makecache --repo "$repo"
+            mod=$(ls /var/cache/dnf/"$repo"-*/repodata/*-modules.yaml.gz 2>/dev/null | head -1 || true)
+            if [ -n "$mod" ]; then
+              zcat "$mod" > /tmp/modules.yaml
+              modifyrepo_c --mdtype=modules /tmp/modules.yaml "$dir/repodata/"
+              rm -f /tmp/modules.yaml
+            fi
           done
           restorecon -R /var/www/html/updates
 
