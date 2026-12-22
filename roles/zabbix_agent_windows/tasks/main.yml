@@ -7,8 +7,14 @@
   ansible.windows.win_get_url:
     url: "{{ zabbix_agent_windows_msi_url }}"
     dest: "{{ zabbix_agent_windows_msi_path }}"
-    mode: '0644'
   when: not zabbix_agent_windows_svc.exists
+
+- name: Refuse the installer unless its Authenticode signature is valid
+  ansible.windows.win_shell: (Get-AuthenticodeSignature '{{ zabbix_agent_windows_msi_path }}').Status
+  register: zabbix_agent_windows_sig
+  changed_when: false
+  failed_when: zabbix_agent_windows_sig.stdout | trim != 'Valid'
+  when: not zabbix_agent_windows_svc.exists and not ansible_check_mode
 
 - name: Install Zabbix agent 2 (only if not installed)
   ansible.windows.win_package:
