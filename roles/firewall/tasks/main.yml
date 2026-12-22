@@ -38,3 +38,18 @@
     immediate: true
     state: disabled
   loop: "{{ firewall_services_absent }}"
+
+- name: Read the ports that are open now (permanent config)
+  ansible.builtin.command: firewall-cmd --permanent --list-ports
+  register: firewall_current_ports
+  changed_when: false
+  check_mode: false
+
+- name: Close ports that are open but not in firewall_ports
+  ansible.posix.firewalld:
+    port: "{{ item }}"
+    permanent: true
+    immediate: true
+    state: disabled
+  loop: "{{ firewall_current_ports.stdout.split() | difference(firewall_ports) }}"
+  when: firewall_prune_ports | default(true)
