@@ -4,3 +4,32 @@
   become: true
   roles:
     - wazuh_agent
+
+- name: Wazuh agent on the domain controllers
+  hosts: windows
+  vars:
+    wazuh_msi: 'C:\Windows\Temp\wazuh-agent-5.0.0.msi'
+  tasks:
+    - name: Download the 5.0.0 agent installer
+      ansible.windows.win_get_url:
+        url: https://packages.wazuh.com/production/5.x/windows/wazuh-agent-5.0.0.msi
+        dest: "{{ wazuh_msi }}"
+
+    - name: Refuse the installer unless its code signature is valid
+      ansible.windows.win_shell: (Get-AuthenticodeSignature '{{ wazuh_msi }}').Status
+      register: wazuh_sig
+      changed_when: false
+      failed_when: wazuh_sig.stdout | trim != 'Valid'
+
+    - name: Install the agent and enroll it with the token
+      ansible.windows.win_package:
+        path: "{{ wazuh_msi }}"
+        arguments: "/q WAZUH_ENROLLMENT_TOKEN={{ vault_wazuh_enrollment_token }}"
+        state: present
+      no_log: true
+
+    - name: Agent running and starting at boot
+      ansible.windows.win_service:
+        name: WazuhSvc
+        state: started
+        start_mode: auto

@@ -28,3 +28,11 @@
       loop:
         - { name: updates-BaseOS, dir: baseos }
         - { name: updates-AppStream, dir: appstream }
+
+    - name: These servers use reponode's mirror, so skip Red Hat subscription checks
+      community.general.ini_file:
+        path: /etc/dnf/plugins/subscription-manager.conf
+        section: main
+        option: enabled
+        value: "0"
+        mode: "0644"
