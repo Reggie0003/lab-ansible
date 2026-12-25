@@ -1,0 +1,24 @@
+---
+# Code comes from the private repo, read with a read-only deploy key
+planner_repo: git@github.com:Reggie0003/planner.git
+planner_version: main
+planner_dir: /opt/autoplanner/src
+planner_deploy_key_src: deploy_key.vault          # roles/planner/files, encrypted with ansible-vault
+planner_deploy_key: /root/.ssh/planner_deploy
+# GitHub's published Ed25519 host key (docs.github.com, "GitHub's SSH key fingerprints")
+planner_github_host_key: github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
+
+planner_port: 8090
+planner_timezone: America/New_York
+# Only these networks may reach the port: home LAN and Tailscale
+planner_allowed_sources:
+  - 192.168.1.0/24
+  - 100.64.0.0/10
+
+# Secrets come only from the vault (inventory/group_vars/all/vault.yml)
+planner_password: "{{ vault_planner_password }}"
+# Optional bill reminders from email (leave empty to keep email off)
+planner_email_host: ""
+planner_email_user: ""
+planner_email_password: "{{ vault_planner_email_password | default('') }}"
+planner_email_senders: ""

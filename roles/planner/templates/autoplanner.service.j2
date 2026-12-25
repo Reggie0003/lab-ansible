@@ -1,0 +1,24 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Autoplanner daily scheduler
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=autoplanner
+Group=autoplanner
+EnvironmentFile=/etc/autoplanner.env
+Environment=TZ={{ planner_timezone }} PLANNER_DATA=/var/lib/autoplanner PLANNER_PORT={{ planner_port }}
+StateDirectory=autoplanner
+StateDirectoryMode=0700
+ExecStart=/usr/bin/python3 {{ planner_dir }}/server/planner.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+
+[Install]
+WantedBy=multi-user.target

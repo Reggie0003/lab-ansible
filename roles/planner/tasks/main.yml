@@ -1,0 +1,104 @@
+---
+- name: Python 3 and git
+  ansible.builtin.dnf:
+    name: [python3, git]
+    state: present
+
+- name: Locked-down service account that can't log in
+  ansible.builtin.user:
+    name: autoplanner
+    system: true
+    create_home: false
+    shell: /sbin/nologin
+
+- name: Program folder
+  ansible.builtin.file:
+    path: /opt/autoplanner
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: SSH folder for root (holds the GitHub deploy key)
+  ansible.builtin.file:
+    path: /root/.ssh
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: GitHub deploy key (read-only, this repo only; decrypted from the vault on the way)
+  ansible.builtin.copy:
+    src: "{{ planner_deploy_key_src }}"
+    dest: "{{ planner_deploy_key }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  diff: false
+
+- name: Trust GitHub's published host key (so a fake GitHub is refused)
+  ansible.builtin.known_hosts:
+    path: /root/.ssh/known_hosts
+    name: github.com
+    key: "{{ planner_github_host_key }}"
+    state: present
+
+- name: Planner code from GitHub (private repo, over SSH with the deploy key)
+  ansible.builtin.git:
+    repo: "{{ planner_repo }}"
+    dest: "{{ planner_dir }}"
+    version: "{{ planner_version }}"
+    key_file: "{{ planner_deploy_key }}"
+    accept_hostkey: false
+  notify: Restart autoplanner
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Settings file from the vault (root-only; systemd passes it to the service)
+  ansible.builtin.template:
+    src: autoplanner.env.j2
+    dest: /etc/autoplanner.env
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  diff: false
+  notify: Restart autoplanner
+
+- name: Systemd service, locked down
+  ansible.builtin.template:
+    src: autoplanner.service.j2
+    dest: /etc/systemd/system/autoplanner.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart autoplanner
+
+- name: Open the port to the home LAN and Tailscale only
+  ansible.posix.firewalld:
+    rich_rule: 'rule family="ipv4" source address="{{ item }}" port port="{{ planner_port }}" protocol="tcp" accept'
+    permanent: true
+    immediate: true
+    state: enabled
+  loop: "{{ planner_allowed_sources }}"
+
+- name: Autoplanner running and enabled
+  ansible.builtin.systemd_service:
+    name: autoplanner
+    state: started
+    enabled: true
+    daemon_reload: true
+  ignore_errors: "{{ ansible_check_mode }}"
+
+- name: Apply a restart now if anything changed
+  ansible.builtin.meta: flush_handlers
+
+- name: Check it answers on the server
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ planner_port }}/health"
+    status_code: 200
+  register: planner_health
+  retries: 10
+  delay: 2
+  until: planner_health.status == 200
+  when: not ansible_check_mode

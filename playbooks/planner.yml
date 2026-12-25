@@ -1,0 +1,7 @@
+---
+- name: Autoplanner daily scheduler (private on port 8090, home LAN and Tailscale only)
+  hosts: planner
+  become: true
+  roles:
+    - role: planner
+      tags: [planner]
