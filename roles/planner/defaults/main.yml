@@ -1,6 +1,6 @@
 ---
 # Code comes from the private repo, read with a read-only deploy key
-planner_repo: git@github.com:Reggie0003/planner.git
+planner_repo: git@github.com:Reggie0003/Planner.git
 planner_version: main
 planner_dir: /opt/autoplanner/src
 planner_deploy_key_src: deploy_key.vault          # roles/planner/files, encrypted with ansible-vault
