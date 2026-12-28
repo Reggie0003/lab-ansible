@@ -1,0 +1,7 @@
+# {{ ansible_managed }}
+# Publishes the PicShift proxy on appnode's Tailscale address too, so only devices
+# signed in to your Tailscale account can reach it (the home LAN still can't).
+services:
+  proxy:
+    ports:
+      - "{{ picshift_tailnet_ip }}:8088:80"

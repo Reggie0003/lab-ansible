@@ -8,8 +8,18 @@ picshift_github_host_key: github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnk
 picshift_version: main            # a branch, tag or commit; pin a commit for repeatable builds
 picshift_dir: /opt/picshift
 
-# Both compose files: the base and the home-lab overlay (proxy on 127.0.0.1:8088 only)
-picshift_compose: docker compose -f docker-compose.yml -f docker-compose.lab.yml
+# Also publish the proxy on appnode's Tailscale address, so your own devices (the iPhone app)
+# can reach it. Docker skips firewalld, so binding to the Tailscale address is what keeps it
+# off the home LAN. Set to false to go back to 127.0.0.1 only.
+picshift_tailnet_access: true
+picshift_tailnet_ip: "{{ ansible_facts['tailscale0']['ipv4']['address'] | default('') }}"
+picshift_tailnet_on: "{{ picshift_tailnet_access | bool and picshift_tailnet_ip | length > 0 }}"
+picshift_tailnet_file: /etc/picshift/docker-compose.tailnet.yml
+
+# The base compose file, the home-lab overlay (proxy on 127.0.0.1:8088), and the Tailscale one
+picshift_compose: >-
+  docker compose -f docker-compose.yml -f docker-compose.lab.yml{{
+  (' -f ' ~ picshift_tailnet_file) if picshift_tailnet_on | bool else '' }}
 
 # How you reach it: ssh -L 8088:127.0.0.1:8088 admin@appnode, then http://localhost:8088
 picshift_url: http://localhost:8088

@@ -49,6 +49,37 @@
   diff: false
   ignore_errors: "{{ ansible_check_mode }}"
 
+- name: Tailscale address can be bound before Tailscale is up at boot (else the proxy fails to start)
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_nonlocal_bind
+    value: "1"
+    sysctl_file: /etc/sysctl.d/90-picshift.conf
+    state: present
+  when: picshift_tailnet_on | bool
+
+- name: Folder for the Tailscale compose file
+  ansible.builtin.file:
+    path: "{{ picshift_tailnet_file | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Proxy also on appnode's Tailscale address (your own devices only)
+  ansible.builtin.template:
+    src: compose.tailnet.yml.j2
+    dest: "{{ picshift_tailnet_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: picshift_tailnet_on | bool
+
+- name: No Tailscale compose file when Tailscale access is off
+  ansible.builtin.file:
+    path: "{{ picshift_tailnet_file }}"
+    state: absent
+  when: not (picshift_tailnet_on | bool)
+
 - name: Storage folder owned by the MinIO user (Chainguard's image runs as uid 65532)
   ansible.builtin.file:
     path: "{{ picshift_dir }}/infra/data/minio"
