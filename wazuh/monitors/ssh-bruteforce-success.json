@@ -1,0 +1,175 @@
+{
+   "name": "SSH brute force succeeded - 5+ failures then a login from one source in 10 min",
+   "type": "monitor",
+   "monitor_type": "bucket_level_monitor",
+   "enabled": true,
+   "schedule": {
+      "period": {
+         "unit": "MINUTES",
+         "interval": 1
+      }
+   },
+   "inputs": [
+      {
+         "search": {
+            "indices": [
+               "wazuh-events-v5*"
+            ],
+            "query": {
+               "size": 0,
+               "query": {
+                  "bool": {
+                     "filter": [
+                        {
+                           "range": {
+                              "@timestamp": {
+                                 "from": "{{period_end}}||-10m",
+                                 "to": "{{period_end}}",
+                                 "include_lower": true,
+                                 "include_upper": true,
+                                 "format": "epoch_millis",
+                                 "boost": 1
+                              }
+                           }
+                        },
+                        {
+                           "terms": {
+                              "event.action": [
+                                 "authentication-failure",
+                                 "logged-in"
+                              ],
+                              "boost": 1
+                           }
+                        }
+                     ],
+                     "adjust_pure_negative": true,
+                     "boost": 1
+                  }
+               },
+               "aggregations": {
+                  "composite_agg": {
+                     "composite": {
+                        "size": 10,
+                        "sources": [
+                           {
+                              "source_ip": {
+                                 "terms": {
+                                    "field": "source.ip",
+                                    "missing_bucket": false,
+                                    "order": "asc"
+                                 }
+                              }
+                           },
+                           {
+                              "agent": {
+                                 "terms": {
+                                    "field": "wazuh.agent.name",
+                                    "missing_bucket": false,
+                                    "order": "asc"
+                                 }
+                              }
+                           }
+                        ]
+                     },
+                     "aggregations": {
+                        "fails": {
+                           "filter": {
+                              "term": {
+                                 "event.action": {
+                                    "value": "authentication-failure",
+                                    "boost": 1
+                                 }
+                              }
+                           },
+                           "aggregations": {
+                              "first": {
+                                 "min": {
+                                    "field": "@timestamp"
+                                 }
+                              }
+                           }
+                        },
+                        "oks": {
+                           "filter": {
+                              "term": {
+                                 "event.action": {
+                                    "value": "logged-in",
+                                    "boost": 1
+                                 }
+                              }
+                           },
+                           "aggregations": {
+                              "last": {
+                                 "max": {
+                                    "field": "@timestamp"
+                                 }
+                              }
+                           }
+                        }
+                     }
+                  }
+               }
+            }
+         }
+      }
+   ],
+   "triggers": [
+      {
+         "bucket_level_trigger": {
+            "id": "RR59rqIBZHo29vkK0dAZ",
+            "name": "Failures then a successful login",
+            "severity": "1",
+            "condition": {
+               "buckets_path": {
+                  "last_ok": "oks>last",
+                  "oks": "oks>_count",
+                  "fails": "fails>_count",
+                  "first_fail": "fails>first"
+               },
+               "parent_bucket_path": "composite_agg",
+               "script": {
+                  "source": "params.fails >= 5 && params.oks >= 1 && params.last_ok > params.first_fail",
+                  "lang": "painless"
+               },
+               "gap_policy": "skip"
+            },
+            "actions": []
+         }
+      }
+   ],
+   "ui_metadata": {
+      "schedule": {
+         "timezone": null,
+         "frequency": "interval",
+         "period": {
+            "unit": "MINUTES",
+            "interval": 1
+         },
+         "daily": 0,
+         "weekly": {
+            "tue": false,
+            "wed": false,
+            "thur": false,
+            "sat": false,
+            "fri": false,
+            "mon": false,
+            "sun": false
+         },
+         "monthly": {
+            "type": "day",
+            "day": 1
+         },
+         "cronExpression": "0 */1 * * *"
+      },
+      "monitor_type": "bucket_level_monitor",
+      "search": {
+         "searchType": "query",
+         "timeField": "",
+         "aggregations": [],
+         "groupBy": [],
+         "bucketValue": 1,
+         "bucketUnitOfTime": "h",
+         "filters": []
+      }
+   }
+}
