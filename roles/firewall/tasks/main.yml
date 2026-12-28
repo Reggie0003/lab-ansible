@@ -53,3 +53,13 @@
     state: disabled
   loop: "{{ firewall_current_ports.stdout.split() | difference(firewall_ports) }}"
   when: firewall_prune_ports | default(true)
+
+- name: Read the firewall's current logging setting
+  ansible.builtin.command: firewall-cmd --get-log-denied
+  register: firewall_log_denied_now
+  changed_when: false
+  check_mode: false
+
+- name: Log refused packets (so port scans show up in Wazuh)
+  ansible.builtin.command: firewall-cmd --set-log-denied={{ firewall_log_denied }}
+  when: firewall_log_denied_now.stdout != firewall_log_denied

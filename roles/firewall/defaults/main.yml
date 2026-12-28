@@ -3,3 +3,6 @@ firewall_ports: []
 
 # Services that must NOT be open (RHEL defaults we don't use)
 firewall_services_absent: [cockpit, dhcpv6-client]
+
+# Log packets the firewall refuses, so scans reach Wazuh (unicast skips broadcast noise)
+firewall_log_denied: unicast
