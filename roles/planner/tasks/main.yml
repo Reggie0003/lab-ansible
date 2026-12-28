@@ -1,4 +1,10 @@
 ---
+- name: Refuse a Planner password under 8 characters (the server won't start with one)
+  ansible.builtin.assert:
+    that: planner_password | length >= 8
+    fail_msg: vault_planner_password must be at least 8 characters. Fix it in the vault before deploying.
+    quiet: true
+
 - name: Python 3 and git
   ansible.builtin.dnf:
     name: [python3, git]
