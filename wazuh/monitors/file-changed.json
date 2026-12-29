@@ -1,0 +1,152 @@
+{
+   "name": "File changed in web root or /etc",
+   "type": "monitor",
+   "monitor_type": "bucket_level_monitor",
+   "enabled": true,
+   "schedule": {
+      "period": {
+         "unit": "MINUTES",
+         "interval": 1
+      }
+   },
+   "inputs": [
+      {
+         "search": {
+            "indices": [
+               "wazuh-states-fim-files*"
+            ],
+            "query": {
+               "size": 0,
+               "query": {
+                  "bool": {
+                     "filter": [
+                        {
+                           "range": {
+                              "state.modified_at": {
+                                 "from": "{{period_end}}||-5m",
+                                 "to": "{{period_end}}",
+                                 "include_lower": true,
+                                 "include_upper": true,
+                                 "format": "epoch_millis",
+                                 "boost": 1
+                              }
+                           }
+                        },
+                        {
+                           "bool": {
+                              "should": [
+                                 {
+                                    "prefix": {
+                                       "file.path": {
+                                          "value": "/var/www/html/",
+                                          "boost": 1
+                                       }
+                                    }
+                                 },
+                                 {
+                                    "prefix": {
+                                       "file.path": {
+                                          "value": "/etc/",
+                                          "boost": 1
+                                       }
+                                    }
+                                 }
+                              ],
+                              "adjust_pure_negative": true,
+                              "minimum_should_match": "1",
+                              "boost": 1
+                           }
+                        }
+                     ],
+                     "adjust_pure_negative": true,
+                     "boost": 1
+                  }
+               },
+               "aggregations": {
+                  "composite_agg": {
+                     "composite": {
+                        "size": 50,
+                        "sources": [
+                           {
+                              "agent": {
+                                 "terms": {
+                                    "field": "wazuh.agent.name",
+                                    "missing_bucket": false,
+                                    "order": "asc"
+                                 }
+                              }
+                           },
+                           {
+                              "path": {
+                                 "terms": {
+                                    "field": "file.path",
+                                    "missing_bucket": false,
+                                    "order": "asc"
+                                 }
+                              }
+                           }
+                        ]
+                     }
+                  }
+               }
+            }
+         }
+      }
+   ],
+   "triggers": [
+      {
+         "bucket_level_trigger": {
+            "id": "uR8bwKIBZHo29vkKiEgE",
+            "name": "Watched file added or changed",
+            "severity": "2",
+            "condition": {
+               "buckets_path": {
+                  "count": "_count"
+               },
+               "parent_bucket_path": "composite_agg",
+               "script": {
+                  "source": "params.count >= 1",
+                  "lang": "painless"
+               },
+               "gap_policy": "skip"
+            },
+            "actions": []
+         }
+      }
+   ],
+   "ui_metadata": {
+      "schedule": {
+         "timezone": null,
+         "frequency": "interval",
+         "period": {
+            "unit": "MINUTES",
+            "interval": 1
+         },
+         "daily": 0,
+         "weekly": {
+            "tue": false,
+            "wed": false,
+            "thur": false,
+            "sat": false,
+            "fri": false,
+            "mon": false,
+            "sun": false
+         },
+         "monthly": {
+            "type": "day",
+            "day": 1
+         },
+         "cronExpression": "0 */1 * * *"
+      },
+      "monitor_type": "bucket_level_monitor",
+      "search": {
+         "searchType": "query",
+         "timeField": "",
+         "aggregations": [],
+         "groupBy": [],
+         "bucketValue": 1,
+         "bucketUnitOfTime": "h",
+         "filters": []
+      }
+   }
+}
