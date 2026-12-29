@@ -59,7 +59,11 @@
                                                 "group.name": [
                                                    "wheel",
                                                    "adm",
-                                                   "sudo"
+                                                   "sudo",
+                                                   "Domain Admins",
+                                                   "Enterprise Admins",
+                                                   "Schema Admins",
+                                                   "Administrators"
                                                 ],
                                                 "boost": 1
                                              }
