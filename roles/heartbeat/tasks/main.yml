@@ -1,0 +1,36 @@
+- name: Heartbeat service (writes one line to the journal for Wazuh)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/wazuh-heartbeat.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Heartbeat line for Wazuh: proves this server is still reporting
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/bin/logger -t wazuh-heartbeat alive
+  notify: Reload systemd
+
+- name: Heartbeat timer (every minute)
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/wazuh-heartbeat.timer
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Wazuh heartbeat every minute
+      [Timer]
+      OnBootSec=1min
+      OnUnitActiveSec=1min
+      AccuracySec=5s
+      [Install]
+      WantedBy=timers.target
+  notify: Reload systemd
+
+- name: Apply systemd changes now
+  ansible.builtin.meta: flush_handlers
+
+- name: Heartbeat timer on and enabled at boot
+  ansible.builtin.systemd:
+    name: wazuh-heartbeat.timer
+    enabled: true
+    state: started
+  ignore_errors: "{{ ansible_check_mode }}"

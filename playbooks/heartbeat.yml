@@ -1,0 +1,5 @@
+- name: Wazuh heartbeat on every Linux agent (not the manager)
+  hosts: lab:!siem
+  become: true
+  roles:
+    - heartbeat
