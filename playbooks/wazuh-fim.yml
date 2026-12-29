@@ -1,0 +1,5 @@
+- name: Real-time file integrity monitoring on every Linux agent
+  hosts: lab:!siem
+  become: true
+  roles:
+    - wazuh_fim

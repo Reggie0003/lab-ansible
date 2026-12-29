@@ -1,0 +1,19 @@
+- name: Watch key folders in real time, recording what changed (file integrity monitoring)
+  ansible.builtin.blockinfile:
+    path: /var/ossec/etc/ossec.conf
+    marker: "    <!-- {mark} ANSIBLE MANAGED: real-time file integrity monitoring -->"
+    insertafter: '<directories>/boot</directories>'
+    backup: true
+    block: |
+      {% for d in wazuh_fim_realtime_dirs %}
+          <directories realtime="yes" check_all="yes" report_changes="yes">{{ d }}</directories>
+      {% endfor %}
+  notify: Restart wazuh-agent
+
+- name: Apply now
+  ansible.builtin.meta: flush_handlers
+
+- name: The agent is still running after the change
+  ansible.builtin.command: systemctl is-active wazuh-agent
+  changed_when: false
+  check_mode: false

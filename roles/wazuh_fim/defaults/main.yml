@@ -1,0 +1,2 @@
+# Folders the Wazuh agent watches in real time (seconds, not the 12-hour scan)
+wazuh_fim_realtime_dirs: [/etc]

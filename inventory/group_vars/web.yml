@@ -5,3 +5,4 @@ firewall_ports: [10050/tcp]
 apache_test_page: false
 portfolio_name: "Reginald Boateng"
 portfolio_linkedin: "https://www.linkedin.com/in/YOUR-PROFILE"
+wazuh_fim_realtime_dirs: [/etc, /var/www/html]   # web servers also watch the site files
