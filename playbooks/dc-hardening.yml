@@ -1,0 +1,22 @@
+---
+- name: Harden the domain controller
+  hosts: dc-homelab2
+  gather_facts: false
+  tasks:
+    - name: Enforce account lockout (5 attempts, 15-minute lockout) on the domain
+      ansible.windows.win_powershell:
+        script: |
+          $p = Get-ADDefaultDomainPasswordPolicy
+          $want = [TimeSpan]'00:15:00'
+          if ($p.LockoutThreshold -ne 5 -or $p.LockoutDuration -ne $want -or $p.LockoutObservationWindow -ne $want) {
+              Set-ADDefaultDomainPasswordPolicy -Identity (Get-ADDomain).DNSRoot -LockoutThreshold 5 -LockoutDuration 00:15:00 -LockoutObservationWindow 00:15:00
+              $Ansible.Changed = $true
+          } else {
+              $Ansible.Changed = $false
+          }
+    - name: Block anonymous enumeration of SAM accounts (null sessions)
+      ansible.windows.win_regedit:
+        path: HKLM:\SYSTEM\CurrentControlSet\Control\Lsa
+        name: RestrictAnonymousSAM
+        data: 1
+        type: dword
